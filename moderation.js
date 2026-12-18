@@ -8,6 +8,7 @@ import {EVENT_PERMISSIONS} from './public/js/event-items.js';
 
 export const OWNER_EMAIL='phamhuyhoang48692003@gmail.com';
 const DAY=86_400_000, NETWORK_RETENTION=30*DAY, EVIDENCE_RETENTION=90*DAY;
+const HOUR=3_600_000;
 const statuses=['pending','review','resolved','dismissed'];
 const types=['chat','account','ip'];
 const member=id=>'user:'+id;
@@ -124,10 +125,15 @@ export function createModeration({dir,profileName=()=>'',legacyReports=[]}){
     return account?registered(account.accountId):null;
   }
 
+  function hasPolicyAcceptance(account){
+    const user=db.users[member(account.accountId)];
+    return Object.values(user?.policyAcceptances??{}).some(at=>Number.isFinite(at)&&at>0);
+  }
+
   function recordPolicyAcceptance(account,version,acceptedAt){
     const id=member(account.accountId), user=db.users[id];
     if(!account.emailVerified||!user)throw invalid('FORBIDDEN',403);
-    // Keep the latest acceptance per published version in the encrypted store.
+    if(Number.isFinite(user.policyAcceptances?.[version])&&user.policyAcceptances[version]>0)return;
     const policyAcceptances={...user.policyAcceptances,[version]:acceptedAt};
     save({...db,users:{...db.users,[id]:{...user,policyAcceptances}}});
   }
@@ -174,21 +180,69 @@ export function createModeration({dir,profileName=()=>'',legacyReports=[]}){
       const duplicate=db.reports.find(row=>row.reporterId===info.reporterId&&row.messageId===info.messageId);
       if(duplicate)throw invalid('DUPLICATE_REPORT',409);
     }
-    const report={...info,id:randomUUID(),status:'pending',createdAt:Date.now()};
+    const previous=info.messageId&&db.reports.find(row=>row.category==='chat'&&row.messageId===info.messageId&&row.ai);
+    const report={...info,id:randomUUID(),status:'pending',createdAt:Date.now(),
+      ...(previous&&{ai:previous.ai,removedAt:previous.removedAt})};
     const next={...db,reports:[...db.reports,report]};
     save(next);
     return report.id;
   }
 
   function pendingAiReport(){
-    return db.reports.find(report=>report.category==='chat'&&report.ai?.status==='pending'&&!report.purgedAt);
+    return db.reports.find(report=>report.category==='chat'&&report.ai?.status==='pending'&&
+      ['pending','review'].includes(report.status)&&!report.purgedAt);
   }
 
-  function saveAiReview(id,result){
+  function saveAiReview(id,result,{confirmed=false}={}){
     const report=db.reports.find(row=>row.id===id);
     if(!report||report.purgedAt||report.ai?.status!=='pending')return;
-    save({...db,reports:db.reports.map(row=>row===report?
-      {...row,ai:{...result,updatedAt:Date.now()}}:row)});
+    const now=Date.now(),user=db.users[member(report.targetId)];
+    const enforce=Boolean(confirmed&&result.status==='completed'&&result.assessment?.violation===true&&user&&
+      ['pending','review'].includes(report.status)&&!report.removedAt);
+    const next={...db,reports:db.reports.map(row=>row===report||report.messageId&&row.messageId===report.messageId&&row.ai?.status==='pending'?
+      {...row,ai:{...result,updatedAt:now},...(enforce&&{removedAt:now})}:row)};
+    if(enforce){
+      const count=Math.min(3,(user.confirmedChatReports??0)+1);
+      next.users={...db.users,[member(user.id)]:{...user,confirmedChatReports:count}};
+      applyAutomaticChatRestriction(next,user,report.targetIp,now,count===3?null:count===2?24*HOUR:HOUR,'gemini',report.id);
+    }
+    save(next);
+    indexedUntil=0;
+    if(enforce)return {roomId:report.roomId,messageId:report.messageId};
+  }
+
+  function applyAutomaticChatRestriction(next,user,observedIp,now,duration,source,reportId=null){
+    if(user.id===next.owner)return false;
+    const ip=canonicalIp(observedIp);
+    const publicIp=ip&&ipaddr.process(ip).range()==='unicast';
+    const type=duration!==null?'chat':publicIp?'ip':'account';
+    if(next.restrictions.some(row=>row.type===type&&row.targetId===user.id&&(!publicIp||type!=='ip'||row.ip===ip)&&
+      statusOf(row,now)==='active'&&(row.expiresAt??Infinity)>=(duration===null?Infinity:now+duration)))return false;
+    const reason=source==='gemini'?'Vi phạm nội quy trò chuyện đã được Gemini xác nhận.':'Vi phạm bộ lọc từ cấm nhiều lần.';
+    const row={id:randomUUID(),type,targetId:user.id,playerName:profileName(user.id)||user.name,email:user.email,
+      ...(type==='ip'?{ip}:{}),group:null,reason,actorId:'system:chat',actorName:'Kiểm duyệt tự động',reportId,
+      startsAt:now,expiresAt:duration===null?null:now+duration,revokedAt:null};
+    next.restrictions=[...next.restrictions,row];next.audit=[...next.audit];
+    audit(next,{accountId:row.actorId,name:row.actorName},'chat_'+source,now,
+      {targetId:user.id,reason,after:[row],ids:[row.id]});
+    return true;
+  }
+
+  function checkChatAttempt(account,{matched,allowed,requestId,ip},now=Date.now()){
+    const id=member(account.accountId),user=db.users[id];
+    if(!user||account.accountId===db.owner)return {};
+    const recent=(user.chatWordRequests??[]).filter(entry=>entry.at>now-HOUR);
+    if(requestId&&recent.some(entry=>entry.id===requestId))return {duplicate:true};
+    if(!matched&&(!allowed||!user.chatWordStreak?.length))return {};
+    const streak=matched?(user.chatWordStreak??[]).filter(at=>at>now-HOUR).concat(now).slice(-4):[];
+    if(matched&&requestId)recent.push({id:requestId,at:now});
+    const next={...db,users:{...db.users,[id]:{...user,chatWordStreak:streak,chatWordRequests:recent.slice(-64)}}};
+    let enforced=false;
+    if(streak.length>=3)enforced=applyAutomaticChatRestriction(next,user,ip,now,streak.length===4?null:24*HOUR,'filter');
+    else if(streak.length===2&&now-streak[0]<=15*60_000)enforced=applyAutomaticChatRestriction(next,user,ip,now,HOUR,'filter');
+    save(next);
+    if(enforced)indexedUntil=0;
+    return {enforced};
   }
 
   function recordPlayback(actor,action,roomId,before,after){
@@ -262,6 +316,12 @@ export function createModeration({dir,profileName=()=>'',legacyReports=[]}){
     const next=structuredClone(db);
     for(const user of Object.values(next.users)){
       if(user.ip&&now-user.seenAt>NETWORK_RETENTION){delete user.ip;delete user.seenAt;changed=true;}
+      if(user.chatWordStreak?.some(at=>at<=now-HOUR)){
+        user.chatWordStreak=user.chatWordStreak.filter(at=>at>now-HOUR);changed=true;
+      }
+      if(user.chatWordRequests?.some(entry=>entry.at<=now-HOUR)){
+        user.chatWordRequests=user.chatWordRequests.filter(entry=>entry.at>now-HOUR);changed=true;
+      }
     }
     for(const report of next.reports){
       if(!report.purgedAt&&['resolved','dismissed'].includes(report.status)&&report.closedAt<now-EVIDENCE_RETENTION){
@@ -277,7 +337,7 @@ export function createModeration({dir,profileName=()=>'',legacyReports=[]}){
   retention.unref();
 
   function audit(next,actor,action,at,{targetId=null,reason='',before=null,after=null,ids=[]}={}){
-    next.audit.push({id:randomUUID(),actorId:actor.accountId,actorName:profile(actor)?.name,
+    next.audit.push({id:randomUUID(),actorId:actor.accountId,actorName:profile(actor)?.name||actor.name,
       targetId,action,at,reason,before,after,restrictionIds:ids});
   }
 
@@ -323,6 +383,12 @@ export function createModeration({dir,profileName=()=>'',legacyReports=[]}){
       report.aiDecision={decision:input.decision,reason,actor:actor.accountId,at:now};
       audit(next,actor,'ai_decision',now,{targetId:report.targetId,reason,
         before,after:{...report.aiDecision,id:report.id}});
+    }else if(action==='remove_chat'){
+      if(!report||report.category!=='chat'||!report.messageId||report.purgedAt)throw invalid('INVALID_REPORT');
+      if(report.removedAt)return {ok:true};
+      for(const row of next.reports)if(row.messageId===report.messageId)row.removedAt=now;
+      audit(next,actor,'remove_chat',now,{targetId:report.targetId,reason,after:{id:report.id,messageId:report.messageId}});
+      result={removedChat:{roomId:report.roomId,messageId:report.messageId}};
     }else if(action==='create'){
       const requested=input.type==='combined'?['account','ip']:[input.type];
       if(requested.some(type=>!types.includes(type))||reason.trim().length<3)throw invalid('INVALID_RESTRICTION');
@@ -431,7 +497,7 @@ export function createModeration({dir,profileName=()=>'',legacyReports=[]}){
   }
 
   return {access,chatRestriction,register,role,isPrivileged,profile,recordReport,mutate,list,registered,
-    pendingAiReport,saveAiReview,recordPlayback,recordCinemaEffects,cinemaEffects:()=>db.cinemaEffects,
-    recordPolicyAcceptance,saveEventChange,eventTrial,saveEventTrial,
+    pendingAiReport,saveAiReview,checkChatAttempt,recordPlayback,recordCinemaEffects,cinemaEffects:()=>db.cinemaEffects,
+    hasPolicyAcceptance,recordPolicyAcceptance,saveEventChange,eventTrial,saveEventTrial,
     eventSettings,eventPermissions,eventDelegates,recordEventTransitions,saveT1Cinema,t1Cinema:()=>db.t1Cinema};
 }

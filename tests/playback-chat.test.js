@@ -118,6 +118,10 @@ test('chat filtering handles Unicode, simple substitutions, repeated characters 
     assert.equal(filter(term+'!'),term.replace(/\S/gu,'*')+'!',term);
   }
   assert.equal(filter('a class near Scunthorpe. Xin chào Việt Nam!'),'a class near Scunthorpe. Xin chào Việt Nam!');
+  assert.equal(filter('Các bạn  uống lon nước vào buoi chieu gặp người lớn.'),'Các bạn  uống lon nước vào buoi chieu gặp người lớn.');
+  assert.equal(filter('Chào  bạn!  FucK, ĐỤ MÁ;  đit!'),'Chào  bạn!  ****, ** **;  ***!');
+  assert.equal(filter('«lồn».'.normalize('NFD')),'«***».');
+  assert.equal(filter('fucké và bạn'),'fucké và bạn');
 });
 
 const report={id:'private-id',reporterName:'Người báo cáo',targetName:'Tên riêng',
@@ -166,4 +170,28 @@ test('Gemini worker saves an advisory result and does not transmit private repor
   await reviewer.tick();
   assert.equal(sent,1);
   assert.deepEqual(last,{status:'manual',reason:'privacy'});
+});
+
+test('Gemini returns safe manual states for timeout, network, quota, authentication, model and JSON errors',async()=>{
+  for(const [fetcher,reason,calls] of [
+    [async()=>{throw new DOMException('deadline','TimeoutError');},'timeout',2],
+    [async()=>{throw TypeError('offline');},'network',2],
+    [async()=>({ok:false,status:429,headers:new Headers({'retry-after':'90'})}),'rate_limited',1],
+    [async()=>({ok:false,status:403}),'authentication',1],
+    [async()=>({ok:false,status:400,json:async()=>({error:{details:[{reason:'API_KEY_INVALID'}]}})}),'authentication',1],
+    [async()=>({ok:false,status:404}),'model_unavailable',1],
+    [async()=>({ok:false,status:503}),'unavailable',2],
+    [async()=>({ok:true,json:async()=>{throw SyntaxError('invalid JSON');}}),'invalid_response',1],
+    [async()=>({ok:true,json:async()=>({candidates:[{finishReason:'SAFETY'}]})}),'no_conclusion',1]
+  ]){
+    let result,sent=0,pending=report;
+    const worker=createGeminiReviewer({enabled:true,key:'test',model:'gemini-test',wait:async()=>{},
+      fetcher:async()=>{sent++;return fetcher();},
+      moderation:{pendingAiReport:()=>pending,saveAiReview:(_id,value,{confirmed}={})=>{assert.ok(!confirmed);result=value;pending=null;}}});
+    await worker.tick();
+    assert.deepEqual(result,{status:'manual',reason});assert.equal(sent,calls);
+    if(reason==='rate_limited'){
+      pending=report;await worker.tick();assert.equal(result.reason,'provider_cooldown');assert.equal(sent,calls);
+    }
+  }
 });

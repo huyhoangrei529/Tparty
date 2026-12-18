@@ -44,15 +44,15 @@ Tài khoản Google `phamhuyhoang48692003@gmail.com` được xác minh rồi g�
 
 Quyền, báo cáo, bằng chứng, hạn chế và nhật ký được lưu trong `data/moderation.db`, mã hóa bằng khóa `data/moderation.key`. Giữ cả hai tệp trên ổ lưu trữ lâu dài, giới hạn quyền đọc cho tiến trình eParty và lưu khóa riêng trong bản sao lưu được bảo vệ. Dữ liệu quản trị hiện chạy trên một tiến trình Node.js. Báo cáo lỗi cũ trong `data/reports.json` được nhập vào kho kiểm duyệt ở lần khởi tạo đầu tiên. Góp ý được lưu trong bảng quản trị và cũng được gửi qua email khi SMTP hoạt động.
 
-Cửa hàng lưu số dư Xu, giao dịch và đồ đã mua trong `data/state.json`. Tài khoản thường nhận **80 Xu** ở lần đăng nhập đầu tiên. Bộ vest giá **70 Xu**, cà vạt **10 Xu**, giày tây **40 Xu**, mỗi Jersey World T1 **100 Xu** và mỗi bộ MU **40 Xu**. Giá mặc định của nhóm đồ vest và Jersey World T1 có thể được ghi đè bằng giá nguyên dương theo mã vật phẩm trong đối tượng JSON `SHOP_PRICES`. Jacket World T1 hiển thị “Sắp mở bán” cho mọi tài khoản. Lịch Trang bị T1 được lưu cùng dữ liệu quản trị và hiển thị theo giờ Việt Nam.
+Cửa hàng lưu Đồng, Bạc, giao dịch và đồ đã mua trong `data/state.json`. Ví mới bắt đầu với 0 Đồng và 0 Bạc. Số dư Xu, khoản cấp ban đầu và giao dịch cũ được giữ trong dữ liệu tài khoản để chờ quyết định chuyển đổi. Quảng trường và các rạp dùng chung danh mục máy chủ. Bộ vest giá 300 Đồng, giày tây 180 Đồng, cà vạt 70 Đồng, mỗi Jersey World T1 200 Bạc và mỗi bộ MU 40 Bạc với giá tham chiếu 70 Bạc. Jacket World T1 vẫn hiển thị “Sắp mở bán”.
 
 Mặc định, địa chỉ IP lấy từ kết nối trực tiếp đến máy chủ. Khi triển khai sau proxy, đặt `TRUSTED_PROXY_CIDRS` bằng các CIDR cụ thể của proxy được phép ghi đè `X-Forwarded-For` và hạn chế truy cập trực tiếp vào cổng Node.js. Nếu không bật proxy tin cậy, máy chủ bỏ qua các header chuyển tiếp IP. Cấm IP sẽ chặn tất cả kết nối từ IP đó. Chủ sở hữu vẫn có thể xác minh lại qua Google để khôi phục quyền truy cập của riêng mình.
 
 Khách có thể đọc chat. Gửi và báo cáo tin nhắn yêu cầu đăng nhập để hạn chế chat tiếp tục có hiệu lực sau khi đăng xuất. Người chơi có thể báo cáo tin nhắn trong vòng 30 phút tại phòng và kênh đã gửi. Bằng chứng chỉ lưu tin nhắn bị báo cáo và tối đa bốn tin nhắn gần đó về mỗi phía trong phạm vi năm phút. IP dùng để chọn lệnh cấm từ hồ sơ tài khoản được giữ tối đa 30 ngày. Nội dung và ảnh của báo cáo đã xử lý hoặc đã bỏ qua được xóa sau 90 ngày. Trạng thái hồ sơ và nhật ký hành động được giữ để tra cứu.
 
-Máy chủ che từ cấm tiếng Việt và tiếng Anh trước khi phát tin nhắn. Có thể thêm từ hoặc cụm từ qua biến `CHAT_PROHIBITED_WORDS`, phân tách bằng dấu phẩy. Văn bản gốc chỉ được đưa vào hồ sơ kiểm duyệt khi có báo cáo.
+Máy chủ che từ cấm tiếng Việt và tiếng Anh trước khi phát tin nhắn. Có thể thêm từ hoặc cụm từ qua biến `CHAT_PROHIBITED_WORDS`, phân tách bằng dấu phẩy. Các dạng không dấu dễ nhầm như `lon`, `cac`, `buoi` và `dm` được giữ trong văn bản thông thường. Khi có báo cáo, hồ sơ kiểm duyệt lưu bản gốc và bản đã che. Bộ lọc áp dụng các mốc hạn chế trong nội quy, kể cả đối với lần gửi vi phạm trong lúc đang bị cấm chat.
 
-Để bật đánh giá báo cáo bằng Gemini, thiết lập `GEMINI_MODERATION_ENABLED=1`, `GEMINI_API_KEY` và `GEMINI_MODERATION_MODEL` trên máy chủ. Trước khi bật, xác nhận khu vực, độ tuổi người dùng và điều khoản xử lý dữ liệu của dịch vụ phù hợp với chính sách của dự án. Chỉ các cụm từ đã được lọc ẩn danh và ngữ cảnh tối thiểu được gửi. Báo cáo nhạy cảm, ảnh và văn bản không thể lọc an toàn được chuyển sang duyệt thủ công. Quản trị viên quyết định mọi biện pháp xử lý. [Điều khoản Gemini API](https://ai.google.dev/gemini-api/terms)
+Để bật đánh giá báo cáo bằng Gemini, thiết lập `GEMINI_MODERATION_ENABLED=1`, `GEMINI_API_KEY` và `GEMINI_MODERATION_MODEL` trên máy chủ. Trước khi bật, xác nhận khu vực, độ tuổi người dùng và điều khoản xử lý dữ liệu của dịch vụ phù hợp với chính sách của dự án. Chỉ các cụm từ đã được lọc ẩn danh và ngữ cảnh tối thiểu được gửi. Kết luận rõ ràng, đủ ngữ cảnh áp dụng các mốc xử lý trong nội quy. Báo cáo nhạy cảm, ảnh, trường hợp mơ hồ và lỗi API được chuyển cho quản trị viên. [Điều khoản Gemini API](https://ai.google.dev/gemini-api/terms)
 
 ## Điều khiển phát trong rạp
 
@@ -61,6 +61,12 @@ Quản trị viên quản lý cả ba phòng trong mục **Điều khiển phòn
 Biến máy chủ `YOUTUBE_DATA_API_KEY` cho phép xác nhận loại và thời lượng video qua YouTube Data API. Máy chủ tự chuyển mục khi biết thời lượng đáng tin cậy. Quản trị viên có thể bỏ qua những nguồn thiếu thông tin thời lượng. Khả năng tua và điều khiển phụ thuộc vào API của từng nguồn, đặc biệt với iframe nhúng, YouTube Live và WHEP. Nguồn trực tiếp cần cho phép CORS để hiển thị trong cảnh 3D.
 
 Nút **HD** lưu tùy chọn chất lượng video trên từng trình duyệt. Với HLS nhiều mức, **Ưu tiên độ nét** chọn độ phân giải cao nhất có thể phát. **Ưu tiên nhẹ** để Hls.js tự thích ứng với kết nối trong giới hạn mức phát nhẹ hơn. YouTube tự chọn chất lượng. Tệp video đơn mức, WebRTC và iframe nhúng dùng chất lượng do nguồn cung cấp. [Hls.js](https://github.com/video-dev/hls.js/blob/v1.5.20/docs/API.md#quality-switch-control-api) · [YouTube IFrame API](https://developers.google.com/youtube/iframe_api_revision_history)
+
+## Chùa An Lạc
+
+Chọn **Thăm chùa** cạnh **Phòng chờ** ở quảng trường. `TEMPLE_MAX_PLAYERS` đặt sức chứa riêng của chùa, mặc định 48 và cho phép từ 8 đến 120. Bầu trời theo giờ Việt Nam (Asia/Ho_Chi_Minh, UTC+7) từ đồng hồ máy chủ. Bình minh và hoàng hôn thay đổi theo mùa quanh tọa độ tham chiếu Đà Nẵng.
+
+Bộ đếm lượt viếng lấy mỗi tài khoản Google một lần mỗi ngày theo giờ Việt Nam và dùng tệp `data/state.json` hiện có. Sổ cầu an và các mục người chơi chọn đưa vào ảnh lưu trên trình duyệt. Âm thanh và chất lượng đồ họa có tùy chọn riêng trong chùa.
 
 ## Kiểm thử
 

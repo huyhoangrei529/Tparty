@@ -1,3 +1,4 @@
+import {createTempleNpcs} from './temple-npcs.js';
 import {makeTowerState,loadTowerState,commandTowerState} from './tower-playback.js';
 import {towerTargets} from './public/js/tower-state.js';
 import express from 'express';
@@ -23,6 +24,8 @@ import {createEventEquipment} from './event-equipment.js';
 import {EVENT_ITEMS} from './public/js/event-items.js';
 import {T1_CINEMA_ID,T1_CINEMA_MAX_PLAYERS,isT1Action,t1CinemaSettings,t1ActionEnabled} from './public/js/t1-cinema.js';
 import {createShop} from './shop.js';
+import {isTempleGear,templeGear,templeGearId,templeProduct} from './public/js/temple-merchandise.js';
+import {cloudClearance,cloudIsMounted,TEMPLE_CLOUD_TRANSITION} from './public/js/temple-ride.js';
 import {createMissions,configureMilestones,missionPeriod} from './missions.js';
 import {createCinemaEffects} from './cinema-effects.js';
 import {createOxygenEquipment} from './oxygen-equipment.js';
@@ -40,6 +43,10 @@ import {MEDITATION_ROOM,MEDITATION_STEP_X,MEDITATION_SHOE_LINE,MEDITATION_FLOOR,
   meditationCushion,inMeditation,inMeditationLanding,meditationGround,meditationOccupantBlocked,meditationFootwearBusy,
   meditationAudioInside,meditationWheelchairBlocked,meditationShoeCrossing,meditationFootwearReady} from './public/js/meditation-layout.js';
 import {createMeditationSession,sampleMeditation,updateMeditationSession,findProstrationCushion} from './public/js/meditation-session.js';
+import {TEMPLE_ID,TEMPLE_NAME,TEMPLE_BOUNDS,TEMPLE_SPAWN,TEMPLE_STEP,TEMPLE_SHOE_LINE,
+  TEMPLE_OUTFIT,templeProstrationLayout,templeOutdoorWorship,templePad,templeGround,templeBlocked,templeInHall,templeReserved} from './public/js/temple-layout.js';
+import {createTempleSystem} from './temple-system.js';
+import {validateTempleName} from './temple-naming.js';
 import {createIcuSystem} from './icu-system.js';
 
 try {process.loadEnvFile?.();} catch (error) {if (error.code !== 'ENOENT') throw error;}
@@ -54,7 +61,8 @@ const trustedProxies=(process.env.TRUSTED_PROXY_CIDRS||'').split(',').map(value=
 if(trustedProxies.length)app.set('trust proxy',trustedProxies);
 const clientIp=req=>trustedClientIp(req,app.get('trust proxy fn'));
 const MAX = Number(process.env.MAX_ROOM_PLAYERS || 120);
-const roomCapacity=id=>id===T1_CINEMA_ID?T1_CINEMA_MAX_PLAYERS:MAX;
+const templeCapacity=Number(process.env.TEMPLE_MAX_PLAYERS)||48;
+const roomCapacity=id=>id===TEMPLE_ID?Math.max(8,Math.min(120,Math.floor(templeCapacity))):id===T1_CINEMA_ID?T1_CINEMA_MAX_PLAYERS:MAX;
 const playerInMeditation=(room,player)=>room?.id===T1_CINEMA_ID&&meditationAudioInside(player,true);
 const accountInMeditation=(room,accountId)=>room?.id===T1_CINEMA_ID&&accountId&&
   [...room.players.values()].some(player=>player.accountId===accountId&&playerInMeditation(room,player));
@@ -80,8 +88,12 @@ const moderation=createModeration({dir:DATA_DIR,legacyReports,
   profileName:id=>persisted.profiles['google_'+id]?.name});
 let t1Settings=t1CinemaSettings(moderation.t1Cinema());
 const filterChat=createChatFilter(process.env.CHAT_PROHIBITED_WORDS);
-const reviewer=createGeminiReviewer({moderation});
+const reviewer=createGeminiReviewer({moderation,onConfirmed:removed=>{
+  removePublicChat(removed);
+  refreshModeration();
+}});
 const chatReportsByAccount=new Map();
+const chatRequests=new Map();
 
 function persist(){
   const temporary=DB_FILE+'.'+randomUUID()+'.tmp';
@@ -91,6 +103,23 @@ function persist(){
   }finally{
     try{fs.unlinkSync(temporary);}catch(error){if(error.code!=='ENOENT')throw error;}
   }
+}
+function hasCharacter(profile){
+  const avatar=profile?.avatar;
+  return typeof profile?.name==='string'&&Boolean(profile.name.trim())&&Boolean(avatar&&
+    (avatar.gender==='male'||avatar.gender==='female'||validColor(avatar.skin,null)||validColor(avatar.outfit,null)));
+}
+let migratedCharacters=false;
+for(const [id,profile] of Object.entries(persisted.profiles)){
+  if(!/^google_[\w-]{1,64}$/.test(id)||!hasCharacter(profile)||profile.registrationCompleted===true)continue;
+  profile.registrationCompleted=true;
+  migratedCharacters=true;
+}
+if(migratedCharacters)persist();
+
+function registrationStatus(account){
+  if(!account||(account.emailVerified&&moderation.isPrivileged(account))||hasCharacter(persisted.profiles[account.profileId]))return null;
+  return moderation.hasPolicyAcceptance(account)?'CHARACTER_REQUIRED':'POLICY_REQUIRED';
 }
 // Allocations belong to connected sessions, so release orphaned leases at process start.
 if(persisted.chairAllocations?.length){
@@ -106,14 +135,30 @@ function saveChairAllocations(allocations){
   }
 }
 const shop=createShop({state:persisted,persist,isPrivileged:moderation.isPrivileged,
-  prices:JSON.parse(process.env.SHOP_PRICES||'{}')??{}});
+  incenseRefresh:process.env.TEMPLE_INCENSE_REFRESH});
+function saveCharacter(account,name,draft,{first=false}={}){
+  const id=account.profileId,previous=persisted.profiles[id],oldWallet=persisted.wallets[id];
+  const avatar=safeAvatar(draft,shop.view(account).ownedItems);
+  const profile={...previous,name,avatar,updatedAt:Date.now(),registrationCompleted:true};
+  if(first)persisted.wallets[id]=shop.stageStartingWallet(account,{preserveBalance:true});
+  persisted.profiles[id]=profile;
+  try{persist();}catch(error){
+    if(previous)persisted.profiles[id]=previous;else delete persisted.profiles[id];
+    if(oldWallet)persisted.wallets[id]=oldWallet;else delete persisted.wallets[id];
+    throw error;
+  }
+  return profile;
+}
 const missions=createMissions({state:persisted,shop,persist,
-  milestones:configureMilestones(JSON.parse(process.env.MISSION_MILESTONES||'[]'),shop.catalog),
+  milestones:configureMilestones(JSON.parse(process.env.MISSION_MILESTONES||'[]'),[...shop.catalog,...shop.templeItems.filter(p=>['robe','cushion'].includes(p.kind))]),
   notify:(account,state,grants)=>{
     for(const socket of io.sockets.sockets.values()){
       if(googleAuth.authorizedAccount(socket.data.sessionKey)?.accountId!==account.accountId)continue;
-      socket.emit('missions:state',{state,grants:grants.map(({reason,amount})=>({reason,amount}))});
-      if(grants.length)socket.emit('shop:wallet',shop.view(account));
+      socket.emit('missions:state',{state,grants});
+      if(grants.some(grant=>grant.currency||grant.itemId)){
+        socket.emit('shop:wallet',shop.view(account));
+        socket.emit('temple:inventory',{shop:shop.viewTemple(account),garden:shop.viewGarden(account)});
+      }
     }
   }});
 function missionWrite(run){
@@ -125,18 +170,25 @@ function playerAccount(player){
 }
 function recordMission(player,id,eventId,now=Date.now()){
   const account=playerAccount(player);
-  return account&&missionWrite(()=>missions.record(account,id,eventId,now));
+  return account?missionWrite(()=>missions.record(account,id,eventId,now)):false;
 }
 function syncMissionPresence(room,player,now=Date.now()){
   const account=playerAccount(player);
-  if(!account)return;
-  const inHospital=room.id===T1_CINEMA_ID&&inIcu(player.x,player.z);
-  if(inHospital)missionWrite(()=>missions.record(account,'icu',null,now));
-  missionWrite(()=>missions.setPresence(account,player.id,CINEMA_ROOM_IDS.includes(room.id)&&cinemaEligible(room,player),now));
+  if(!account){missionWrite(()=>missions.removePresence(player.id,now));return;}
+  const cinema=CINEMA_ROOM_IDS.includes(room.id)&&cinemaEligible(room,player);
+  const watch=Boolean(cinema&&room.video.playing&&room.video.media&&room.video.streamStatus!=='connecting');
+  const session=player.meditation;
+  const templeSit=room.id===TEMPLE_ID&&session?.kind==='meditation'&&now>=session.seatedAt&&!session.exit&&
+    templeOccupancy[player.meditationCushion]===player.id;
+  missionWrite(()=>{
+    missions.setPresence(account,player.id,cinema,now);
+    missions.setPresence(account,player.id,watch,now,'watch');
+    missions.setPresence(account,player.id,templeSit,now,'templeSit');
+  });
 }
 const EVENT_CATALOG=EVENT_ITEMS.map(item=>({...item,category:'t1-event',trialOnly:true}));
-function purchaseShopItem(account,itemId){
-  const result=shop.purchase(account,itemId);
+function purchaseShopItem(account,itemId,quote){
+  const result=shop.purchase(account,itemId,quote??null);
   if(result.ok&&!result.alreadyOwned)for(const socket of io.sockets.sockets.values()){
     if(googleAuth.authorizedAccount(socket.data.sessionKey)?.accountId===account.accountId){
       socket.emit('shop:wallet',shop.view(account));
@@ -145,8 +197,8 @@ function purchaseShopItem(account,itemId){
   return result;
 }
 
-const roomSeatIds=id=>id==='gathering'?GATHERING_SEAT_IDS:id==='outdoor'?[...SEAT_IDS,...OUTDOOR_BAR_STOOL_IDS]:SEAT_IDS;
-const rooms = new Map(['plaza','gathering',...CINEMA_ROOM_IDS].map(id => [id, {
+const roomSeatIds=id=>id===TEMPLE_ID?[]:id==='gathering'?GATHERING_SEAT_IDS:id==='outdoor'?[...SEAT_IDS,...OUTDOOR_BAR_STOOL_IDS]:SEAT_IDS;
+const rooms = new Map(['plaza','gathering',TEMPLE_ID,...CINEMA_ROOM_IDS].map(id => [id, {
   id, players: new Map(), seats: Object.fromEntries(roomSeatIds(id).map(s => [s, null])), sits:new Map(),
   video: { videoId: '', playing: false, time: 0, updatedAt: Date.now(), playbackRate:1, streamStatus:'idle', media:null }, media:null, queue:[],
   chat: [], liveChat: [], chatOrigins:new Map(), hostPlayback:{...defaultHostPlayback}, playbackRevision:0,
@@ -154,6 +206,57 @@ const rooms = new Map(['plaza','gathering',...CINEMA_ROOM_IDS].map(id => [id, {
 }]));
 const t1Doors=initialT1DoorStates();
 const meditationOccupancy=Object.create(null);
+const templeRoom=rooms.get(TEMPLE_ID),templeOccupancy=Object.create(null);
+const templeNpcs=createTempleNpcs(templeOccupancy);
+const fishMin=Math.max(1200,Math.min(18_000,Math.round(Number(process.env.TEMPLE_FISH_BITE_MIN_MS)||3200)));
+const fishMax=Math.max(fishMin,Math.min(24_000,Math.round(Number(process.env.TEMPLE_FISH_BITE_MAX_MS)||8500)));
+const temple=createTempleSystem({room:templeRoom,filter:filterChat,shop,storage:persisted,persist,fishWait:[fishMin,fishMax],
+  flowerLifetime:Number(process.env.TEMPLE_FLOWER_LIFETIME_MS),stageActivity:missions.stageActivity,
+  onProgress:recordMission,onInventory:publishTempleInventory,
+  harvestNotice({profileId,id,name,amount}){
+    for(const socket of io.sockets.sockets.values()){
+      if(googleAuth.authorizedAccount(socket.data.sessionKey)?.profileId===profileId)socket.emit('temple:harvest',[{id,name,amount}]);
+    }
+  },
+  accountFor(player){
+    const socket=io.sockets.sockets.get(player.id),account=googleAuth.authorizedAccount(socket?.data.sessionKey);
+    return account?.accountId===player.accountId?account:null;
+  },
+  emit:(state,hit)=>io.to(TEMPLE_ID).emit(state?'temple:state':'temple:beat',state??hit),
+  occupancy:templeOccupancy,npcBlocked:templeNpcs.blocked,notify:(id,event)=>io.to(id).emit('temple:completed',event)});
+const padsFor=room=>room.id===TEMPLE_ID?templeOccupancy:meditationOccupancy;
+const templeDay=()=>missionPeriod(Date.now()).key;
+const templeVisitors=()=>persisted.templeVisits?.day===templeDay()?persisted.templeVisits.ids.length:0;
+function registerTempleVisit(account,templeName){
+  if(!account)return;
+  const day=templeDay(),previous=persisted.templeVisits;
+  const ids=previous?.day===day?previous.ids:[];
+  const profile=persisted.profiles[account.profileId];
+  const first=!profile?.templeName,visited=ids.includes(account.accountId);
+  const previousWallet=persisted.wallets[account.profileId],wallet=shop.stageTempleWelcome(account,previousWallet);
+  if(!first&&visited&&previousWallet===wallet)return false;
+  if(previousWallet!==wallet)persisted.wallets[account.profileId]=wallet;
+  if(first)persisted.profiles[account.profileId]={...profile,templeName};
+  if(!visited)persisted.templeVisits={day,ids:[...ids,account.accountId]};
+  try{persist();}catch(error){
+    if(previousWallet!==wallet)persisted.wallets[account.profileId]=previousWallet;
+    persisted.templeVisits=previous;
+    if(first){if(profile)persisted.profiles[account.profileId]=profile;else delete persisted.profiles[account.profileId];}
+    throw error;
+  }
+  if(!visited)io.to(TEMPLE_ID).emit('temple:visitors',ids.length+1);
+  return previousWallet!==wallet;
+}
+function templeSpawn(room){
+  const lanes=[0,...Array.from({length:15},(_,i)=>[-(i+1)*1.55,(i+1)*1.55]).flat()];
+  for(const dx of [0,1.6,3.2,-1.6,-3.2]){
+    const x=TEMPLE_SPAWN.x+dx;
+    for(const z of lanes){
+      if(!templeBlocked(x,z)&&!templeNpcs.blocked(x,z,.31)&&[...room.players.values()].every(p=>Math.hypot(p.x-x,p.z-z)>.85))return {...TEMPLE_SPAWN,x,z};
+    }
+  }
+  return null;
+}
 const icu=createIcuSystem({room:rooms.get(T1_CINEMA_ID),publish:state=>io.to(T1_CINEMA_ID).emit('icu:state',state),
   trackPosition:placeDoorActor,
   approachBlocked:player=>io.to(player.id).emit('icu:approach-blocked'),
@@ -301,46 +404,54 @@ function operateT1Door(room,player,data,time){
   return {ok:true};
 }
 
-function publishMeditation(room){io.to(room.id).emit('t1:meditation',meditationOccupancy);}
+function publishMeditation(room){io.to(room.id).emit('t1:meditation',padsFor(room));}
 const creditedMeditations=new WeakSet();
-function creditMeditation(player,time){
+function creditMeditation(room,player,time){
   const session=player?.meditation,action=session?.action;
   if(session?.kind==='meditation'&&action?.endAt<=time&&action.stopAt==null&&!creditedMeditations.has(action)){
-    if(recordMission(player,'meditation',null,action.endAt)!==null)creditedMeditations.add(action);
+    const activity=room.id===TEMPLE_ID?'templeMeditation':'meditation';
+    if(recordMission(player,activity,null,action.endAt)!==null)creditedMeditations.add(action);
   }
 }
 function releaseMeditation(room,player){
-  creditMeditation(player,Date.now());
+  creditMeditation(room,player,Date.now());
   if(!player?.meditationCushion)return;
-  delete meditationOccupancy[player.meditationCushion];
+  delete padsFor(room)[player.meditationCushion];
+  if(room.id===TEMPLE_ID)temple.stopRhythm(player);
   player.meditationCushion=null;player.meditation=null;player.meditationSettled=false;
+  syncMissionPresence(room,player);
   publishMeditation(room);
 }
 function sitMeditation(room,player,id,time,prostrate=false){
-  let pad=meditationCushion(id),route;
-  if(!meditationFootwearReady(player.meditationFootwear,player.avatar)||player.x>MEDITATION_STEP_X||
-    !playerInMeditation(room,player)||!prostrate&&(!pad||Math.hypot(player.x-pad.x,player.z-pad.z)>=1.40)){
+  const inTemple=room.id===TEMPLE_ID,occupancy=padsFor(room);
+  let pad=(inTemple?templePad:meditationCushion)(id),route;
+  const outdoors=inTemple&&templeOutdoorWorship(player.x,player.z);
+  const inHall=inTemple?templeInHall(player.x,player.z)&&player.x<TEMPLE_STEP:player.x<=MEDITATION_STEP_X&&playerInMeditation(room,player);
+  if((!outdoors&&!meditationFootwearReady(player.meditationFootwear,player.avatar))||(!inHall&&!outdoors)||
+    (inTemple&&pad&&Boolean(pad.outdoor)!==outdoors&&!prostrate)||
+    !prostrate&&(!pad||Math.hypot(player.x-pad.x,player.z-pad.z)>=1.40)){
     return {ok:false,error:'MEDITATION_DISTANCE'};
   }
-  if(player.icuBed||player.doorAction||player.seated||player.seatAction||player.wheelchairId||player.meditation||
+  if(player.icuBed||player.doorAction||player.templeAction||player.seated||player.seatAction||player.wheelchairId||player.meditation||
     postureHandsBusy(player)||postureBusy(player.posture,time)||activeEmote(player)||oxygen.stateFor(player)||player.eventGear?.t1_flag>time){
     return {ok:false,error:'MEDITATION_UNAVAILABLE'};
   }
   const nearby=[...room.players.values()].filter(other=>other!==player&&Math.abs(other.y-MEDITATION_FLOOR)<.6);
   const blocked=(x,z)=>postureObstacle(room,player,x,z,.31)||
-    meditationOccupantBlocked(x,z,.31,meditationOccupancy,player.id,player)||
+    (inTemple?templeReserved:meditationOccupantBlocked)(x,z,.31,occupancy,player.id,player)||
     nearby.some(other=>Math.hypot(x-other.x,z-other.z)<.79&&Math.hypot(x-other.x,z-other.z)<Math.hypot(player.x-other.x,player.z-other.z));
   const occupiedAt=pad=>nearby.some(other=>Math.hypot(other.x-pad.x,other.z-pad.z)<.79);
   if(prostrate){
-    const target=findProstrationCushion(player,meditationOccupancy,blocked,occupiedAt);
+    const target=findProstrationCushion(player,occupancy,blocked,occupiedAt,inTemple?templeProstrationLayout(player.x,player.z):undefined,inTemple?player.id:null);
     if(!target)return {ok:false,error:'MEDITATION_NO_CUSHION'};
     ({pad,route}=target);
   }
-  if(meditationOccupancy[pad.id])return {ok:false,error:'MEDITATION_OCCUPIED'};
+  if(occupancy[pad.id]&&!(inTemple&&occupancy[pad.id]===player.id))return {ok:false,error:'MEDITATION_OCCUPIED'};
   if(occupiedAt(pad))return {ok:false,error:'MEDITATION_UNAVAILABLE'};
-  const session=createMeditationSession(pad,player,time,route);
+  const session=createMeditationSession(pad,player,time,route,inTemple);
   if(!prostrate&&session.points.some(p=>blocked(p.x,p.z)))return {ok:false,error:'MEDITATION_UNAVAILABLE'};
-  meditationOccupancy[pad.id]=player.id;player.meditationCushion=pad.id;
+  if(inTemple)temple.claimStandingPad(player,pad.id);
+  occupancy[pad.id]=player.id;player.meditationCushion=pad.id;
   player.meditation=session;player.headYaw=0;player.headPitch=0;
   emitPosture(room,player);publishMeditation(room);
   return {ok:true};
@@ -350,6 +461,10 @@ function controlMeditation(room,player,command,revision,time){
   if(!session||session.revision!==revision)return {ok:false,error:'MEDITATION_CHANGED'};
   const next=updateMeditationSession(session,command,time);
   if(!next)return {ok:false,error:'POSTURE_BUSY'};
+  if(room.id===TEMPLE_ID&&session.kind==='fish'){
+    if(command==='start')temple.startRhythm(player,next);
+    if(command==='stop')temple.stopRhythm(player);
+  }
   if(command==='stand'&&time<session.enterAt){
     placeDoorActor(player,sampleMeditation(session,time));releaseMeditation(room,player);
   }else{
@@ -361,24 +476,25 @@ function controlMeditation(room,player,command,revision,time){
   }
   emitPosture(room,player);return {ok:true};
 }
-function finishMeditation(time){
-  const room=rooms.get(T1_CINEMA_ID);
+function finishMeditation(time,room=rooms.get(T1_CINEMA_ID)){
+  const occupancy=padsFor(room),inTemple=room.id===TEMPLE_ID;
   for(const player of room.players.values()){
     const state=player.meditationFootwear;
     if(state&&!state.bare&&!meditationFootwearBusy(state,time)){
-      player.x+=MEDITATION_FOOTWEAR_STEP_BACK;player.lastMoveAt=time;
-      player.meditationFootwear={...state,bare:true};emitPosture(room,player);
+      if(!state.restoring)player.x+=MEDITATION_FOOTWEAR_STEP_BACK;
+      player.lastMoveAt=time;
+      player.meditationFootwear=state.restoring?null:{...state,bare:true};emitPosture(room,player);
     }
   }
-  for(const id of Object.values(meditationOccupancy)){
+  for(const id of Object.values(occupancy)){
     const player=room.players.get(id);
     if(!player?.meditation)continue;
-    creditMeditation(player,time);
+    creditMeditation(room,player,time);
     const session=player.meditation;
     if(!player.meditationSettled||session.exit){
       const pose=sampleMeditation(session,time);
       if(session.kind==='prostration'&&pose.phase==='approach'&&(
-        meditationOccupantBlocked(pose.x,pose.z,.31,meditationOccupancy,player.id,player)||
+        (inTemple?templeReserved:meditationOccupantBlocked)(pose.x,pose.z,.31,occupancy,player.id,player)||
         [...room.players.values()].some(other=>other!==player&&Math.abs(pose.y-other.y)<.6&&
           Math.hypot(pose.x-other.x,pose.z-other.z)<.56&&
           Math.hypot(pose.x-other.x,pose.z-other.z)<Math.hypot(player.x-other.x,player.z-other.z)))){
@@ -431,10 +547,20 @@ setInterval(()=>{
   icu.tick();
   finishT1Doors(Date.now());
   finishMeditation(Date.now());
+  if(templeRoom.players.size||equipmentFrame%20===0){
+    const now=Date.now();
+    if(templeRoom.players.size)finishMeditation(now,templeRoom);
+    temple.tick(now,player=>controlMeditation(templeRoom,player,'stop',player.meditation.revision,now));
+    if(templeRoom.players.size&&equipmentFrame%4===0){
+      const {frame,occupancyChanged}=templeNpcs.tick(templeRoom.players.values(),now,temple.incenseBlocked);
+      io.to(TEMPLE_ID).volatile.emit('temple:npcs',frame);
+      if(occupancyChanged)publishMeditation(templeRoom);
+    }
+  }
   cinemaEffects.tick(dt);
 },40).unref();
 let towerVideo=makeTowerState();
-const roomNames = { plaza: 'Quảng trường', gathering: 'Phòng tụ họp', rap1: 'Rạp 1', rap2: 'Rạp 2', outdoor: 'Rạp ngoài trời', [T1_CINEMA_ID]:'Rạp T1' };
+const roomNames = { plaza: 'Quảng trường', gathering: 'Phòng tụ họp', rap1: 'Rạp 1', rap2: 'Rạp 2', outdoor: 'Rạp ngoài trời', [T1_CINEMA_ID]:'Rạp T1',[TEMPLE_ID]:TEMPLE_NAME };
 const colors = ['#70d6ff','#ff70a6','#ffd670','#a0e7a0','#c7a0ff','#ff9870'];
 const rate = new Map();
 function allow(socket, event, limit = 20) {
@@ -453,6 +579,9 @@ function canPerformT1(room,player,action){
     room.id===T1_CINEMA_ID&&t1ActionEnabled(t1Settings,action);
 }
 function startEmote(room,socket,player,emote){
+  if(room.id===TEMPLE_ID&&!player.templeEntered)return {ok:false,error:'TEMPLE_ENTRY_REQUIRED'};
+  if(room.id===TEMPLE_ID&&(cloudIsMounted(player.templeRide)||player.templeAction||player.meditation||Math.abs(player.x-TEMPLE_STEP)<1&&emote==='jumpControl'))
+    return {ok:false,error:'EMOTE_BUSY'};
   if(room.id===T1_CINEMA_ID&&inMeditation(player.x,player.z)&&Math.abs(player.x-MEDITATION_STEP_X)<1.05&&
     (emote==='jump'||emote==='jumpControl'))return {ok:false,error:'EMOTE_BUSY'};
   if(player.icuBed||player.doorAction)return {ok:false,error:'ICU_BUSY'};
@@ -500,12 +629,57 @@ function creditFinishedEmote(player,now){
   const event=player.emote,end=event&&event.startedAt+ACTION_DURATIONS[event.emote];
   if(end<=now&&event)recordMission(player,'action',null,end);
 }
-function publicPlayer(p) { return { id:p.id, name:p.name, x:p.x, y:p.y, z:p.z, rotation:p.rotation, headYaw:p.headYaw??0, headPitch:p.headPitch??0, color:p.color, seated:p.seated, seatId:p.seatId, sitSpot:p.seatAction?null:p.sitSpot, avatar:p.avatar, emote:activeEmote(p), seatAction:!!p.seatAction, eventGear:p.eventGear, wheelchairId:p.wheelchairId||null, posture:p.posture??null, chest:p.chest??null, meditation:p.meditation??null, meditationCushion:p.meditationCushion??null, meditationFootwear:p.meditationFootwear??null }; }
+function publicPlayer(p) { return { id:p.id, name:p.name, x:p.x, y:p.y, z:p.z, rotation:p.rotation, headYaw:p.headYaw??0, headPitch:p.headPitch??0, color:p.color, seated:p.seated, seatId:p.seatId, sitSpot:p.seatAction?null:p.sitSpot, avatar:p.avatar, emote:activeEmote(p), seatAction:!!p.seatAction, eventGear:p.eventGear, wheelchairId:p.wheelchairId||null, posture:p.posture??null, chest:p.chest??null, meditation:p.meditation??null, meditationCushion:p.meditationCushion??null, meditationFootwear:p.meditationFootwear??null,
+  ...(p.templeRide&&{templeRide:p.templeRide}) }; }
+function publishTempleRide(player,time){
+  if(player.avatar)player.avatar.templeCloud=cloudIsMounted(player.templeRide)?player.templeRide.id:null;
+  io.to(TEMPLE_ID).emit('temple:ride',{id:player.id,ride:player.templeRide,serverTime:time});
+  io.to(player.id).emit('temple:equipment',templeEquipment(player));
+}
+function templeEquipment(player){
+  return {gear:{...player.templeGear,cloud:cloudIsMounted(player.templeRide)?player.templeRide.id:null},aoLam:!!player.templeOutfit};
+}
+function publishTempleInventory(account,exclude){
+  for(const session of templeRoom.players.values()){
+    if(session.id===exclude||session.accountId!==account.accountId)continue;
+    io.to(session.id).emit('temple:inventory',{shop:shop.viewTemple(account),garden:shop.viewGarden(account)});
+  }
+}
+function endTempleRide(player,time=Date.now()){
+  if(!cloudIsMounted(player.templeRide))return;
+  player.templeRide={...player.templeRide,end:time};
+  publishTempleRide(player,time);
+}
+const nowTempleLanding=player=>player.templeRide?.end!=null&&Date.now()<player.templeRide.end+TEMPLE_CLOUD_TRANSITION;
+async function afterTempleLanding(player,run){
+  if(player.templeLanding)return {ok:false,error:'TEMPLE_BUSY'};
+  endTempleRide(player);
+  const remaining=(player.templeRide?.end??0)+TEMPLE_CLOUD_TRANSITION-Date.now();
+  if(remaining<=0)return run();
+  player.templeLanding=true;
+  try{
+    await new Promise(resolve=>setTimeout(resolve,remaining));
+    if(templeRoom.players.get(player.id)!==player)return {ok:false,error:'TEMPLE_UNAVAILABLE'};
+    return run();
+  }finally{player.templeLanding=false;}
+}
+function templeRideProblem(player,item,time){
+  if(player.templeLanding||time<(player.templeRide?.end??0)+TEMPLE_CLOUD_TRANSITION||
+    player.templeAction||player.meditation||player.seated||player.sitSpot||activeEmote(player)||
+    postureHandsBusy(player)||postureBusy(player.posture,time))return 'TEMPLE_BUSY';
+  const radius=cloudClearance(item);
+  if(templeInHall(player.x,player.z)||templeBlocked(player.x,player.z,radius)||
+    templeReserved(player.x,player.z,radius,templeOccupancy,player.id,player)||
+    temple.blocked(player.x,player.z,radius,player)||templeNpcs.blocked(player.x,player.z,radius,player)){
+    return 'TEMPLE_CLOUD_SPACE';
+  }
+}
 function postureHandsBusy(player){
   return postureTarget(player.posture)!=='standing'||Boolean(player.chest?.active||player.meditation)||meditationFootwearBusy(player.meditationFootwear,Date.now());
 }
 const postureSeatBounds=new Map();
 function postureObstacle(room,player,x,z,radius,ignoreCylinder){
+  if(room.id===TEMPLE_ID)return templeBlocked(x,z,radius)||temple.blocked(x,z,radius,player)||templeNpcs.blocked(x,z,radius,player);
   const outdoor=room.id==='outdoor';
   if(outdoor){
     if(x-radius<OUTDOOR_WORLD_MIN_X||x+radius>OUTDOOR_FLOOR_HALF_WIDTH||
@@ -617,12 +791,20 @@ function commitCinemaSeat(room,player,id){
   room.seats[id]=player.id;
   setFootrest(room,id,true);
   Object.assign(player,seatSittingPosition(id,room.id),{seatId:id,seated:true});
-  if(CINEMA_ROOM_IDS.includes(room.id))recordMission(player,'seat');
+  if(CINEMA_ROOM_IDS.includes(room.id)){
+    const occupancy={id};player.missionSeat=occupancy;
+    setTimeout(()=>{
+      if(room.players.get(player.id)===player&&player.missionSeat===occupancy&&player.seated&&room.seats[id]===player.id){
+        recordMission(player,'seat');
+      }
+    },650).unref();
+  }
   io.to(room.id).emit('player:seat',{id:player.id,seated:true,seatId:id,x:player.x,y:player.y,z:player.z,rotation:player.rotation});
   emitRoom(room);
 }
 function floorAt(room,x,z){
   if(room.id==='plaza')return 0;
+  if(room.id===TEMPLE_ID)return templeGround(x,z);
   if(room.id===T1_CINEMA_ID){
     if(inIcu(x,z))return 0;
     if(inMeditation(x,z))return meditationGround(x,z);
@@ -743,7 +925,8 @@ function roomSnapshot(room) {
     playbackRevision:room.playbackRevision, serverTime:Date.now(), towerVideo:room.id==='plaza'?{...towerVideo,serverTime:Date.now()}:null, queue:room.queue, chat:room.chat.slice(-40), liveChat:room.liveChat.slice(-40),
     eventEquipment:eventEquipment.layout(room),effects:cinemaEffects.snapshot(room.id),
     ...(CINEMA_ROOM_IDS.includes(room.id)?{activity:publicCinemaActivity(room)}:{}),
-    ...(room.id===T1_CINEMA_ID?{oxygen:oxygen.snapshot(),sideDoors:t1DoorSnapshot(),icu:icu.snapshot(),meditation:meditationOccupancy}:{}) };
+    ...(room.id===T1_CINEMA_ID?{oxygen:oxygen.snapshot(),sideDoors:t1DoorSnapshot(),icu:icu.snapshot(),meditation:meditationOccupancy}:{}),
+    ...(room.id===TEMPLE_ID?{meditation:templeOccupancy,temple:temple.snapshot(),templeNpcs:templeNpcs.snapshot(),visitors:templeVisitors()}:{}) };
 }
 function emitRoom(room) { io.to(room.id).emit('room:state', roomSnapshot(room)); io.emit('rooms:list', getRooms()); io.emit('presence:count',{count:[...rooms.values()].reduce((n,r)=>n+r.players.size,0)}); }
 function cinemaOpen(id){return id!==T1_CINEMA_ID||t1Settings.open;}
@@ -769,8 +952,9 @@ function leaveRoom(socket,{notify=true}={}) {
   const old = socket.data.roomId; if (!old) return;
   const room = rooms.get(old); if (!room) return;
   const p = room.players.get(socket.id);
-  missionWrite(()=>missions.setPresence(null,socket.id,false));
+  missionWrite(()=>missions.removePresence(socket.id));
   if(old===T1_CINEMA_ID){icu.remove(p);oxygen.onLeave(p);releaseMeditation(room,p);}
+  if(old===TEMPLE_ID){temple.forget(p);releaseMeditation(room,p);}
   eventEquipment.onLeave(room,p);
   if(p?.seatAction)clearSeatAction(room,p);
   if (p?.seatId){room.seats[p.seatId]=null;setFootrest(room,p.seatId,false);}
@@ -785,27 +969,30 @@ app.use('/api',(req,res,next)=>{
   if(['/auth/session','/auth/logout','/auth/policy','/health'].includes(req.path))return next();
   const restriction=googleAuth.restrictionFor(req);
   if(restriction)return res.set('Cache-Control','no-store').status(403).json({error:'ACCESS_RESTRICTED',restriction});
-  if(googleAuth.policyRequired(googleAuth.sessionKey(req.headers.cookie))){
-    return res.set('Cache-Control','no-store').status(403).json({error:'POLICY_REQUIRED'});
-  }
+  const status=registrationStatus(googleAuth.account(googleAuth.sessionKey(req.headers.cookie)));
+  if(status&&!(status==='CHARACTER_REQUIRED'&&req.method==='POST'&&req.path==='/auth/character'))
+    return res.set('Cache-Control','no-store').status(403).json({error:status});
   next();
 });
 app.use(express.json({limit:'2mb'}));
 app.use('/vendor', express.static(path.join(__dirname, 'node_modules/three/build')));
 app.use('/vendor-addons', express.static(path.join(__dirname, 'node_modules/three/examples/jsm')));
 app.use(express.static(path.join(__dirname, 'public')));
+app.use('/assets/temple-shop',(_req,res)=>res.sendStatus(404));
 app.get('/api/rooms', (_,res) => res.json(getRooms()));
 app.get('/api/health', (_,res) => res.json({ok:true,rooms:rooms.size,uptime:process.uptime()}));
 const googleAuth=installGoogleAuth(app,{
-  port:PORT,moderation,clientIp,
+  port:PORT,moderation,clientIp,registrationStatus,
   authorizeLogin:(account,ip)=>{
     // Pin the verified Gmail account before IP enforcement to permit Owner recovery.
     if(account.emailVerified&&account.email===OWNER_EMAIL)moderation.register(account,ip);
     const denied=moderation.access(account,ip);
     if(!denied){
       moderation.register(account,ip);
-      shop.start(account);
-      missionWrite(()=>missions.record(account,'login'));
+      if(!registrationStatus(account)){
+        shop.start(account,{preserveBalance:true});
+        missionWrite(()=>missions.record(account,'login'));
+      }
     }
     return denied;
   },
@@ -819,6 +1006,22 @@ const googleAuth=installGoogleAuth(app,{
   }
 });
 const httpAccount = req => googleAuth.authorizedAccount(googleAuth.sessionKey(req.headers.cookie));
+app.post('/api/auth/character',(req,res)=>{
+  res.set('Cache-Control','no-store');
+  if(!req.is('application/json')||(req.get('Origin')&&req.get('Origin')!==SITE_ORIGIN))
+    return res.status(403).json({error:'FORBIDDEN'});
+  const account=googleAuth.account(googleAuth.sessionKey(req.headers.cookie));
+  if(!account)return res.status(401).json({error:'AUTH_REQUIRED'});
+  if(registrationStatus(account)!=='CHARACTER_REQUIRED')return res.status(409).json({error:'CHARACTER_NOT_REQUIRED'});
+  const {name,avatar}=req.body??{};
+  const characterName=typeof name==='string'?cleanText(name,20):'';
+  if(!characterName||!avatar||!['male','female'].includes(avatar.gender))
+    return res.status(400).json({error:'INVALID_CHARACTER'});
+  try{saveCharacter(account,characterName,avatar,{first:true});}
+  catch{return res.status(500).json({error:'PERSISTENCE_FAILED'});}
+  missionWrite(()=>missions.record(account,'login'));
+  res.json({ok:true});
+});
 app.get('/api/missions',(req,res)=>{
   res.set('Cache-Control','no-store');
   const account=httpAccount(req);
@@ -838,15 +1041,19 @@ app.post('/api/missions/claim',(req,res)=>{
 let missionDay=missionPeriod(Date.now()).key;
 setInterval(()=>{
   const now=Date.now(),day=missionPeriod(now).key;
+  for(const room of rooms.values())if(room.id===TEMPLE_ID||CINEMA_ROOM_IDS.includes(room.id)){
+    for(const player of room.players.values())syncMissionPresence(room,player,now);
+  }
   missionWrite(()=>missions.checkpoint(now));
   if(missionDay===day)return;
   missionDay=day;
+  io.to(TEMPLE_ID).emit('temple:visitors',templeVisitors());
   const accounts=new Map();
   for(const socket of io.sockets.sockets.values()){
     const account=googleAuth.authorizedAccount(socket.data.sessionKey);
     if(account)accounts.set(account.accountId,account);
   }
-  for(const account of accounts.values())missionWrite(()=>missions.reset(account,now));
+  for(const account of accounts.values())missionWrite(()=>missions.record(account,'login',null,now));
 },500).unref();
 function refreshModeration(){
   googleAuth.enforceSessions();
@@ -856,15 +1063,16 @@ function refreshModeration(){
     if(restriction){
       socket.emit('platform:restricted',restriction);
       socket.disconnect(true);
-    }else if(googleAuth.policyRequired(socket.data.sessionKey)){
+    }else if(registrationStatus(account)){
       socket.disconnect(true);
     }else if(account){
       const wallet=shop.view(account),room=rooms.get(socket.data.roomId),player=room?.players.get(socket.id);
       if(player){
-        const avatar=safeAvatar(persisted.profiles[account.profileId]?.avatar,wallet.ownedItems);
+        const profile=persisted.profiles[account.profileId]?.avatar;
+        const avatar=room.id===TEMPLE_ID?templeAvatar(player,profile,wallet.ownedItems):safeAvatar(profile,wallet.ownedItems);
         if(JSON.stringify(player.avatar)!==JSON.stringify(avatar)){
           player.avatar=avatar;player.color=avatar.shirtColor;
-          io.to(room.id).emit('player:avatar',{id:player.id,name:player.name,avatar,color:player.color});
+          io.to(room.id).emit('player:avatar',{id:player.id,name:player.name,avatar,color:player.color,temporary:room.id===TEMPLE_ID});
         }
         if(isT1Action(player.emote?.emote)&&!canPerformT1(room,player,player.emote.emote))stopEmote(room,player);
       }
@@ -972,10 +1180,30 @@ app.post('/api/admin/actions',adminRequest,(req,res)=>{
   }
   try{
     const result=moderation.mutate(req.moderator,req.body);
+    if(result.removedChat)removePublicChat(result.removedChat);
     refreshModeration();
+    for(const player of templeRoom.players.values()){
+      const account=playerAccount(player);
+      if(!account)continue;
+      const profile=persisted.profiles[account.profileId],owned=shop.templeOwned(account);
+      const gear=templeGear(profile?.templeGear,owned);
+      if(Object.keys(gear).every(kind=>gear[kind]===player.templeGear?.[kind]))continue;
+      if(gear.cloud!==player.templeGear?.cloud)endTempleRide(player);
+      player.templeGear=gear;
+      player.avatar=templeAvatar(player,profile?.avatar,owned);player.color=player.avatar.shirtColor;
+      io.to(TEMPLE_ID).emit('player:avatar',{id:player.id,name:player.name,avatar:player.avatar,color:player.color,temporary:true});
+    }
     res.json(result);
   }catch(error){adminError(res,error);}
 });
+function removePublicChat({roomId,messageId}){
+  const room=rooms.get(roomId);
+  if(!room)return;
+  room.chat=room.chat.filter(item=>item.id!==messageId);
+  room.liveChat=room.liveChat.filter(item=>item.id!==messageId);
+  room.chatOrigins.delete(messageId);
+  io.to(room.id).emit('chat:removed',{roomId,messageId});
+}
 app.get('/api/profile',(req,res)=>{
   res.set('Cache-Control','no-store');
   const account = httpAccount(req);
@@ -995,8 +1223,8 @@ app.post('/api/shop/purchase',(req,res)=>{
   if(!req.is('application/json')||(req.get('Origin')&&req.get('Origin')!==SITE_ORIGIN)){
     return res.status(403).json({error:'FORBIDDEN'});
   }
-  const result = purchaseShopItem(account,req.body?.itemId);
-  res.status(result.ok?200:400).json(result);
+  const result = purchaseShopItem(account,req.body?.itemId,req.body?.quote);
+  res.status(result.ok?200:result.error==='PRICE_CHANGED'?409:400).json(result);
 });
 const reportRate=new Map();
 const contactRate=new Map();
@@ -1225,6 +1453,7 @@ function commitCinema(room,planned){
   const pin=Object.hasOwn(planned,'nextMediaId')?planned.nextMediaId:room.nextMediaId;
   room.nextMediaId=queue.some(item=>item.id===pin)?pin:null;
   Object.assign(room,{video,queue,hostPlayback,playbackRevision,media:video.media});
+  for(const player of room.players.values())syncMissionPresence(room,player);
   const retained=new Set(queue.map(item=>item.id));
   if(video.media)retained.add(video.media.id);
   if(video.replayMedia)retained.add(video.replayMedia.id);
@@ -1298,6 +1527,10 @@ setInterval(()=>{
     }
   }
   for(const [id,entry] of chatReportsByAccount)if(now-entry.startsAt>15*60_000)chatReportsByAccount.delete(id);
+  for(const [id,entry] of chatRequests){
+    if(now-entry.at<60_000)break;
+    chatRequests.delete(id);
+  }
   for(const room of rooms.values())for(const [id,entry] of room.chatOrigins){
     if(now-entry.at>30*60_000)room.chatOrigins.delete(id);
   }
@@ -1308,10 +1541,10 @@ io.use((socket,next)=>{
   const sessionKey=googleAuth.sessionKey(socket.handshake.headers.cookie),ip=clientIp(socket.request);
   const restriction=googleAuth.restrictionFor(socket.request);
   if(restriction)return next(Object.assign(new Error('ACCESS_RESTRICTED'),{data:{restriction}}));
-  if(googleAuth.policyRequired(sessionKey))return next(new Error('POLICY_REQUIRED'));
+  const account=googleAuth.account(sessionKey),status=registrationStatus(account);
+  if(status)return next(new Error(status));
   socket.data.sessionKey=sessionKey;
   socket.data.clientIp=ip;
-  const account=googleAuth.account(sessionKey);
   try{if(account)moderation.register(account,ip);}
   catch{return next(new Error('PERSISTENCE_FAILED'));}
   next();
@@ -1321,17 +1554,27 @@ io.on('connection', socket => {
   if(connectedAccount){
     missionWrite(()=>missions.record(connectedAccount,'login'));
     socket.emit('missions:state',{state:missions.snapshot(connectedAccount),grants:[]});
+    const harvests=shop.harvestNotices(connectedAccount);
+    if(harvests.length)socket.emit('temple:harvest',harvests);
   }
+  socket.on('temple:harvest-seen',(ids,ack)=>{
+    if(typeof ack!=='function'||!allow(socket,'temple-harvest',10))return;
+    const account=googleAuth.authorizedAccount(socket.data.sessionKey),result=shop.acknowledgeHarvest(account,ids);
+    ack(result);
+    if(result.ok){
+      const next=shop.harvestNotices(account);
+      if(next.length)socket.emit('temple:harvest',next);
+    }
+  });
   socket.use(([event,...args],next)=>{
     const restriction=googleAuth.restriction(socket.data.sessionKey,socket.data.clientIp);
-    const policyRequired=googleAuth.policyRequired(socket.data.sessionKey);
-    if(!restriction&&!policyRequired){
-      const account=googleAuth.authorizedAccount(socket.data.sessionKey);
+    const account=googleAuth.account(socket.data.sessionKey),status=registrationStatus(account);
+    if(!restriction&&!status){
       if(account)missionWrite(()=>missions.record(account,'login'));
       return next();
     }
     const ack=args.at(-1);
-    if(typeof ack==='function')ack({ok:false,error:restriction?'ACCESS_RESTRICTED':'POLICY_REQUIRED',restriction});
+    if(typeof ack==='function')ack({ok:false,error:restriction?'ACCESS_RESTRICTED':status,restriction});
     if(restriction)socket.emit('platform:restricted',restriction);
     socket.disconnect(true);
   });
@@ -1362,6 +1605,7 @@ io.on('connection', socket => {
     if(typeof ack==='function')ack({ok:true});
   });
   socket.on('player:join', (payload={}, ack=()=>{}) => {
+    if(typeof ack!=='function')return;
     const account = googleAuth.account(socket.data.sessionKey);
     const requestedRoom = payload?.roomId;
     const roomId = typeof requestedRoom==='string' && rooms.has(requestedRoom) ? requestedRoom : 'plaza';
@@ -1374,18 +1618,29 @@ io.on('connection', socket => {
     if (room.players.size >= roomCapacity(roomId) && socket.data.roomId !== roomId) return ack({ok:false,error:'ROOM_FULL'});
     if(roomId!=='plaza')socket.data.ticket=null;
     const currentPlayer=socket.data.roomId===roomId&&room.players.get(socket.id);
+    const profile=account?persisted.profiles[account.profileId]:null;
+    const templeName=roomId===TEMPLE_ID?profile?.templeName??null:null;
     const ownChatIds=account?[...room.chatOrigins].filter(([,entry])=>entry.accountId===account.accountId).map(([id])=>id):[];
-    if(currentPlayer&&CINEMA_ROOM_IDS.includes(roomId)){
-      reconcileCinemaActivity(room);
+    const templeKey=roomId===TEMPLE_ID&&account?createHash('sha256').update('an-lac:'+account.accountId).digest('hex').slice(0,28):null;
+    if(currentPlayer&&(CINEMA_ROOM_IDS.includes(roomId)||roomId===TEMPLE_ID)){
+      if(CINEMA_ROOM_IDS.includes(roomId))reconcileCinemaActivity(room);
       return ack({ok:true,player:publicPlayer(currentPlayer),room:roomSnapshot(room),ownChatIds,plazaOwner:false,
-        personalActivity:personalCinemaActivity(room,currentPlayer)});
+        personalActivity:CINEMA_ROOM_IDS.includes(roomId)?personalCinemaActivity(room,currentPlayer):null,templeKey,templeName,
+        templeEntered:currentPlayer.templeEntered,templeOutfit:!!currentPlayer.templeOutfit});
     }
+    const spawn=roomId===TEMPLE_ID?templeSpawn(room):roomSpawnPosition(roomId);
+    if(!spawn)return ack({ok:false,error:'ROOM_FULL'});
     leaveRoom(socket);
-    const profile = account ? persisted.profiles[account.profileId] : null;
-    const name = account ? cleanText(profile?.name || account.name,20) || 'Khách'
-      : 'Khách ' + Math.floor(Math.random()*900+100);
+    const originalName=account?cleanText(profile?.name||account.name,20)||'Khách':'Khách '+Math.floor(Math.random()*900+100);
+    const name=roomId===TEMPLE_ID?templeName??'Khách viếng chùa':originalName;
     const profileAvatar = safeAvatar(profile?.avatar,account ? shop.view(account).ownedItems : []);
-    const spawn=roomSpawnPosition(roomId);const player = { id:socket.id,accountId:account?.accountId,name,x:spawn.x,y:spawn.y,z:spawn.z,rotation:spawn.rotation,lastMoveAt:Date.now(),color:profileAvatar.outfit,seated:false,seatId:null,sitSpot:null,avatar:profileAvatar,emote:null };
+    const player = { id:socket.id,accountId:account?.accountId,name,templeEntered:roomId!==TEMPLE_ID,x:spawn.x,y:spawn.y,z:spawn.z,rotation:spawn.rotation,lastMoveAt:Date.now(),color:profileAvatar.outfit,seated:false,seatId:null,sitSpot:null,avatar:profileAvatar,emote:null };
+    if(roomId===TEMPLE_ID&&account){
+      const owned=shop.templeOwned(account);
+      player.templeGear=templeGear(profile?.templeGear,owned);
+      player.avatar=templeAvatar(player,profileAvatar,owned);
+      player.color=player.avatar.shirtColor;
+    }
     eventEquipment.onJoin(player);
     room.players.set(socket.id,player);
     if(!room.hostId)assignRoomHost(room,socket.id);
@@ -1394,19 +1649,58 @@ io.on('connection', socket => {
     if(cinema){syncMissionPresence(room,player);recordMission(player,'cinema');}
     if(cinema)refreshCinemaActivity(room);
     ack({ok:true,player:publicPlayer(player),room:roomSnapshot(room),ownChatIds,plazaOwner:isAuthenticatedPlazaOwner(socket),
-      personalActivity:cinema?personalCinemaActivity(room,player):null});
+      personalActivity:cinema?personalCinemaActivity(room,player):null,templeKey,templeName,templeEntered:player.templeEntered});
     socket.to(roomId).emit('player:joined', publicPlayer(player)); emitRoom(room);
+  });
+  socket.on('temple:enter',(data,ack)=>{
+    if(typeof ack!=='function')return;
+    const player=templeRoom.players.get(socket.id);
+    if(socket.data.roomId!==TEMPLE_ID||!player)return ack({ok:false,error:'TEMPLE_UNAVAILABLE'});
+    if(player.templeEntered)return ack({ok:true,name:player.name});
+    if(!allow(socket,'temple-entry',10))return ack({ok:false,error:'RATE_LIMIT'});
+    const account=googleAuth.authorizedAccount(socket.data.sessionKey);
+    if(player.accountId&&account?.accountId!==player.accountId)return ack({ok:false,error:'AUTH_REQUIRED'});
+    const saved=account&&persisted.profiles[account.profileId]?.templeName;
+    const name=saved||validateTempleName(data?.name,filterChat);
+    if(!name)return ack({ok:false,error:'INVALID_TEMPLE_NAME'});
+    let welcome;
+    try{welcome=registerTempleVisit(account,name);}catch{return ack({ok:false,error:'PERSISTENCE_FAILED'});}
+    player.name=name;player.templeEntered=true;
+    io.to(TEMPLE_ID).emit('player:avatar',{id:player.id,name,avatar:player.avatar,color:player.color,temporary:true});
+    ack({ok:true,name,welcome:welcome?15:0});
   });
   socket.on('player:move', (data={},ack=()=>{}) => {
     if (!allow(socket,'move',260)) return ack({ok:false,error:'RATE_LIMIT'});
     const room=rooms.get(socket.data.roomId), p=room?.players.get(socket.id); if (!p) return ack({ok:false,error:'NOT_JOINED'});
+    if(room.id===TEMPLE_ID&&!p.templeEntered)return ack({ok:false,error:'TEMPLE_ENTRY_REQUIRED'});
     const posture=postureTarget(p.posture),time=Date.now();
-    if(p.icuBed||p.doorAction||p.seatAction||p.wheelchairId||p.meditationCushion||p.meditationFootwear&&!p.meditationFootwear.bare||isT1Action(activeEmote(p)?.emote)||!oxygenCanMove(oxygen.stateFor(p))||
+    if(p.icuBed||p.doorAction||p.templeAction&&!temple.isSweeping(p)||p.templeLanding||
+      nowTempleLanding(p)||p.seatAction||p.wheelchairId||p.meditationCushion||p.meditationFootwear&&!p.meditationFootwear.bare||isT1Action(activeEmote(p)?.emote)||!oxygenCanMove(oxygen.stateFor(p))||
       posture==='floor'||postureBusy(p.posture,time))return ack({ok:false,error:'EMOTE_BUSY'});
-    const bounds = room.id === 'gathering' ? {x:GATHERING_BOUNDS.maxX,z:Math.max(-GATHERING_BOUNDS.minZ,GATHERING_BOUNDS.maxZ)} : room.id === 'plaza' ? {x:PLAZA_INTERACTIVE_HALF,z:PLAZA_FRONT_BOUNDARY} : room.id==='outdoor'?{x:Math.abs(OUTDOOR_WORLD_MIN_X),z:OUTDOOR_DECK_END}:{x:room.id===T1_CINEMA_ID?Math.max(ICU_BOUNDS.maxX,-MEDITATION_ROOM.minX):Math.max(16,indoorWallHalfWidth(room.id)),z:36};
+    const bounds = room.id===TEMPLE_ID?{x:-TEMPLE_BOUNDS.minX,z:TEMPLE_BOUNDS.maxZ}:
+      room.id === 'gathering' ? {x:GATHERING_BOUNDS.maxX,z:Math.max(-GATHERING_BOUNDS.minZ,GATHERING_BOUNDS.maxZ)} : room.id === 'plaza' ? {x:PLAZA_INTERACTIVE_HALF,z:PLAZA_FRONT_BOUNDARY} : room.id==='outdoor'?{x:Math.abs(OUTDOOR_WORLD_MIN_X),z:OUTDOOR_DECK_END}:{x:room.id===T1_CINEMA_ID?Math.max(ICU_BOUNDS.maxX,-MEDITATION_ROOM.minX):Math.max(16,indoorWallHalfWidth(room.id)),z:36};
     const pos=clampPosition(data,bounds);if(room.id==='plaza'&&(pos.z < PLAZA_REAR_WALK_LIMIT||plazaFurnitureBlocked(pos.x,pos.z)))return ack({ok:false,error:'BLOCKED'}); const now=Date.now(),dt=Math.max(.05,(now-p.lastMoveAt)/1000),distance=Math.hypot(pos.x-p.x,pos.z-p.z); if(p.seated || p.sitSpot || distance>Math.max(1,dt*10+.35)) return ack({ok:false,error:'INVALID_MOVE'});
     const blocked=()=>ack({ok:false,error:'BLOCKED',x:p.x,y:p.y,z:p.z,rotation:p.rotation});
     let startingFootwear=false;
+    if(room.id===TEMPLE_ID){
+      if(temple.isSweeping(p)&&distance>Math.max(.42,dt*2.35+.20))return blocked();
+      if(templeInHall(pos.x,pos.z)&&!meditationFootwearReady(p.meditationFootwear,p.avatar)&&pos.x<=TEMPLE_SHOE_LINE+.002){
+        startingFootwear=p.x>=TEMPLE_SHOE_LINE-.002&&pos.x<p.x-.003;
+        if(!startingFootwear&&pos.x<TEMPLE_SHOE_LINE-.002)return blocked();
+        if(startingFootwear){
+          const t=Math.max(0,Math.min(1,(p.x-TEMPLE_SHOE_LINE)/(p.x-pos.x)));
+          pos.x=TEMPLE_SHOE_LINE;pos.z=p.z+(pos.z-p.z)*t;
+        }
+      }
+      const cloud=cloudIsMounted(p.templeRide)&&templeProduct(p.templeRide.id);
+      if(cloud&&templeInHall(pos.x,pos.z))return blocked();
+      const radius=cloud?cloudClearance(cloud):.31;
+      const samples=Math.max(1,Math.ceil(distance/.16));
+      for(let i=1;i<=samples;i++){
+        const x=p.x+(pos.x-p.x)*i/samples,z=p.z+(pos.z-p.z)*i/samples;
+        if(!temple.canMove(p,x,z)||templeBlocked(x,z,radius)||templeReserved(x,z,radius,templeOccupancy,p.id,p)||temple.blocked(x,z,radius,p)||templeNpcs.blocked(x,z,radius,p))return blocked();
+      }
+    }
     if(room.id===T1_CINEMA_ID&&inMeditation(pos.x,pos.z)){
       const samples=Math.max(1,Math.ceil(distance/.14));
       for(let i=1;i<=samples;i++)if(meditationOccupantBlocked(p.x+(pos.x-p.x)*i/samples,
@@ -1427,7 +1721,7 @@ io.on('connection', socket => {
         return ack({ok:false,error:'BLOCKED',x:p.x,y:p.y,z:p.z,rotation:p.rotation});
       }
     }
-    if(room.id!=='plaza'&&posture!=='prone'){
+    if(room.id!=='plaza'&&room.id!==TEMPLE_ID&&posture!=='prone'){
       if(room.id==='gathering'){if(gatheringBlocked(pos.x,pos.z))return ack({ok:false,error:'BLOCKED'});}
       else if(room.id==='outdoor'){if(pos.x<OUTDOOR_WORLD_MIN_X||pos.x>OUTDOOR_FLOOR_HALF_WIDTH||pos.z<OUTDOOR_DECK_START||pos.z>OUTDOOR_DECK_END||isOutdoorStageBlocked(pos.x,pos.z)||isOutdoorBarBlocked(pos.x,pos.z)||isOutdoorRailBlocked(pos.x,pos.z)||isOutdoorRockBlocked(pos.x,pos.z))return ack({ok:false,error:'BLOCKED'});}
       else {if(!inMeditationWing(room,pos.x,pos.z)&&(pos.z < -22 || pos.z>INDOOR_REAR_WALL_Z-.31 ||
@@ -1460,6 +1754,8 @@ io.on('connection', socket => {
     p.headPitch=Number.isFinite(data.headPitch)?Math.max(-.48,Math.min(.60,data.headPitch)):0;
     if(startingFootwear){
       p.rotation=-Math.PI/2;p.meditationFootwear={at:now,bare:false};emitPosture(room,p);
+    }else if(room.id===TEMPLE_ID&&p.meditationFootwear?.bare&&p.x>=TEMPLE_SHOE_LINE+.54){
+      p.meditationFootwear={at:now,bare:false,restoring:true};emitPosture(room,p);
     }else if(room.id===T1_CINEMA_ID&&p.meditationFootwear?.bare&&p.x>=MEDITATION_ROOM.maxX+.20){
       p.meditationFootwear=null;emitPosture(room,p);
     }
@@ -1514,28 +1810,53 @@ io.on('connection', socket => {
     if(typeof ack==='function')ack({ok:true});
   });
   socket.on('chat:send',(data={},ack=()=>{})=>{
+    if(typeof ack!=='function')return;
+    if(!data||typeof data!=='object'||Array.isArray(data))return ack({ok:false,error:'INVALID_MESSAGE'});
     const room=rooms.get(socket.data.roomId),p=room?.players.get(socket.id);if(!room||!p)return ack({ok:false});
     if(data?.roomId!==undefined&&data.roomId!==room.id)return ack({ok:false,error:'CHAT_ROOM_CHANGED'});
-    const account=googleAuth.account(socket.data.sessionKey);
-    if(!account)return ack({ok:false,error:'CHAT_AUTH_REQUIRED'});
-    const restriction=moderation.chatRestriction(account);
-    if(restriction)return ack({ok:false,error:'CHAT_RESTRICTED',restriction});
+    if(room.id===TEMPLE_ID&&!p.templeEntered)return ack({ok:false,error:'TEMPLE_ENTRY_REQUIRED'});
+    const account=googleAuth.authorizedAccount(socket.data.sessionKey);
+    if(!account||p.accountId!==account.accountId)return ack({ok:false,error:'CHAT_AUTH_REQUIRED'});
+    const requestId=typeof data.requestId==='string'&&/^[\w-]{16,80}$/.test(data.requestId)?data.requestId:null;
+    const key=requestId&&`${account.accountId}:${requestId}`;
+    if(key&&chatRequests.has(key))return ack(chatRequests.get(key).result);
     if(!allow(socket,'chat',8))return ack({ok:false,error:'RATE_LIMIT'});
-    const original=String(data?.message??'').slice(0,300);
-    const message=filterChat(cleanText(original,300)),image=typeof data?.image==='string'&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(data.image)&&data.image.length<=700000?data.image:null;
-    if(!message&&!image)return ack({ok:false,error:'EMPTY'});
+    if(data.message!=null&&typeof data.message!=='string')return ack({ok:false,error:'INVALID_MESSAGE'});
+    const original=(data.message??'').slice(0,300);
+    const text=original.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g,'');
+    const image=typeof data?.image==='string'&&data.image.length<=700000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(data.image)?data.image:null;
+    if(!text.replace(/\p{Cf}/gu,'').trim()&&!image)return ack({ok:false,error:'EMPTY'});
     const channel=data?.channel==='live'?'live':'cinema';
     if(channel==='live'&&(!CINEMA_ROOM_IDS.includes(room.id)||!room.video?.media?.live||String(data.mediaId||'')!==String(room.video.media.id||'')))return ack({ok:false,error:'LIVE_CONTEXT_CHANGED'});
+    const message=filterChat(text),restriction=moderation.chatRestriction(account);
+    const remember=result=>{
+      if(key){
+        if(chatRequests.size>=16384)chatRequests.delete(chatRequests.keys().next().value);
+        chatRequests.set(key,{result,at:Date.now()});
+      }
+      ack(result);
+    };
+    let attempt;
+    try{attempt=moderation.checkChatAttempt(account,{matched:message!==text,allowed:!restriction,requestId,ip:socket.data.clientIp});}
+    catch{return ack({ok:false,error:'PERSISTENCE_FAILED'});}
+    if(restriction||attempt.duplicate){
+      const current=moderation.chatRestriction(account);
+      remember(current?{ok:false,error:'CHAT_RESTRICTED',restriction:current}:{ok:true});
+      if(attempt.enforced)refreshModeration();
+      return;
+    }
     const item={id:randomUUID(),roomId:room.id,playerId:socket.id,name:p.name,message,image,channel,mediaId:channel==='live'?room.video.media.id:null,at:Date.now()};
     room.chatOrigins.set(item.id,{accountId:account.accountId,ip:socket.data.clientIp,original,at:item.at});
     const target=channel==='live'?room.liveChat:room.chat;
     target.push(item);
     while(target.length>100)room.chatOrigins.delete(target.shift().id);
-    if(CINEMA_ROOM_IDS.includes(room.id))recordMission(p,'chat',
-      typeof data.requestId==='string'&&/^[\w-]{16,80}$/.test(data.requestId)?data.requestId:item.id,item.at);
-    io.to(room.id).emit(channel==='live'?'livechat:message':'chat:message',item);ack({ok:true});
+    if(CINEMA_ROOM_IDS.includes(room.id))recordMission(p,'chat',requestId??item.id,item.at);
+    io.to(room.id).emit(channel==='live'?'livechat:message':'chat:message',item);
+    remember({ok:true});
+    if(attempt.enforced)refreshModeration();
   });
   socket.on('chat:report',(data={},ack=()=>{})=>{
+    if(typeof ack!=='function')return;
     const reporter=googleAuth.account(socket.data.sessionKey),room=rooms.get(socket.data.roomId);
     const player=room?.players.get(socket.id);
     if(!reporter||!player)return ack({ok:false,error:'AUTH_REQUIRED'});
@@ -1557,6 +1878,7 @@ io.on('connection', socket => {
     const evidence=messages.slice(Math.max(0,index-4),index+5)
       .filter(message=>Math.abs(message.at-selected.at)<=5*60_000).map(message=>({
       id:message.id,name:message.name,at:message.at,message:room.chatOrigins.get(message.id)?.original??message.message,
+      filteredMessage:message.message,
       reported:message.id===selected.id,hasImage:!!message.image,
       ...(message.id===selected.id&&message.image?{image:message.image}:{})
     }));
@@ -1695,23 +2017,25 @@ io.on('connection', socket => {
     publishTower({revision:towerVideo.revision+1,faces},ack);
   });
   socket.on('avatar:update',(data={},ack=()=>{})=>{
+    if(typeof ack!=='function')return;
     const room=rooms.get(socket.data.roomId),p=room?.players.get(socket.id);
     const account=googleAuth.account(socket.data.sessionKey);
     if(!account)return ack({ok:false,error:'AUTH_REQUIRED'});
     if(!p)return ack({ok:false,error:'NOT_JOINED'});
     if(!allow(socket,'avatar',5))return ack({ok:false,error:'RATE_LIMIT'});
-    const id=account.profileId,avatar=safeAvatar(data,shop.view(account).ownedItems),name=cleanText(data.name,20)||p.name;
-    const previous=persisted.profiles[id];
-    try{persisted.profiles[id]={name,avatar,updatedAt:Date.now()};persist();}
-    catch{if(previous)persisted.profiles[id]=previous;else delete persisted.profiles[id];return ack({ok:false,error:'PERSISTENCE_FAILED'});}
-    p.avatar=avatar;p.color=avatar.shirtColor;p.name=name;
-    io.to(room.id).emit('player:avatar',{id:socket.id,name,avatar,color:p.color});
+    const name=cleanText(data?.name,20)||persisted.profiles[account.profileId]?.name||cleanText(account.name,20)||'Khách';
+    let avatar;
+    try{({avatar}=saveCharacter(account,name,data));}
+    catch{return ack({ok:false,error:'PERSISTENCE_FAILED'});}
+    p.avatar=room.id===TEMPLE_ID?templeAvatar(p,avatar,shop.view(account).ownedItems):avatar;
+    p.color=p.avatar.shirtColor;if(room.id!==TEMPLE_ID)p.name=name;
+    io.to(room.id).emit('player:avatar',{id:socket.id,name:p.name,avatar:p.avatar,color:p.color,temporary:room.id===TEMPLE_ID});
     ack({ok:true,avatar,name});
   });
   socket.on('shop:purchase',(data={},ack=()=>{})=>{
     if(typeof ack!=='function')return;
     const account=googleAuth.authorizedAccount(socket.data.sessionKey);
-    ack(account?purchaseShopItem(account,data?.itemId):{ok:false,error:'AUTH_REQUIRED'});
+    ack(account?purchaseShopItem(account,data?.itemId,data?.quote):{ok:false,error:'AUTH_REQUIRED'});
   });
   socket.on('oxygen:action',(data={},ack)=>{
     if(typeof ack!=='function')return;
@@ -1729,13 +2053,15 @@ io.on('connection', socket => {
     if(!allow(socket,'t1-door',15))return ack({ok:false,error:'RATE_LIMIT'});
     ack(operateT1Door(room,player,data,Date.now()));
   });
-  socket.on('t1:meditation-sit',(data,ack)=>{
+  socket.on('t1:meditation-sit',async(data,ack)=>{
     if(typeof ack!=='function')return;
-    const room=rooms.get(T1_CINEMA_ID),player=room.players.get(socket.id);
-    if(socket.data.roomId!==room.id||!player?.accountId||
-      googleAuth.authorizedAccount(socket.data.sessionKey)?.accountId!==player.accountId)return ack({ok:false,error:'MEDITATION_UNAVAILABLE'});
+    const room=rooms.get(socket.data.roomId),player=room?.players.get(socket.id);
+    if(room?.id===TEMPLE_ID&&!player?.templeEntered)return ack({ok:false,error:'TEMPLE_ENTRY_REQUIRED'});
+    if(!player||room.id!==TEMPLE_ID&&(room.id!==T1_CINEMA_ID||!player.accountId||
+      googleAuth.authorizedAccount(socket.data.sessionKey)?.accountId!==player.accountId))return ack({ok:false,error:'MEDITATION_UNAVAILABLE'});
     if(!allow(socket,'t1-meditation',15))return ack({ok:false,error:'RATE_LIMIT'});
-    ack(sitMeditation(room,player,data?.id,Date.now(),data?.kind==='prostration'));
+    const sit=()=>sitMeditation(room,player,data?.id,Date.now(),data?.kind==='prostration');
+    ack(room.id===TEMPLE_ID?await afterTempleLanding(player,sit):sit());
   });
   socket.on('t1:footwear-retrieve',(_data,ack)=>{
     if(typeof ack!=='function')return;
@@ -1747,14 +2073,115 @@ io.on('connection', socket => {
   });
   socket.on('t1:meditation-control',(data,ack)=>{
     if(typeof ack!=='function')return;
-    const room=rooms.get(T1_CINEMA_ID),player=room.players.get(socket.id);
-    if(socket.data.roomId!==room.id||!player?.accountId||
-      googleAuth.authorizedAccount(socket.data.sessionKey)?.accountId!==player.accountId){
+    const room=rooms.get(socket.data.roomId),player=room?.players.get(socket.id);
+    if(room?.id===TEMPLE_ID&&!player?.templeEntered)return ack({ok:false,error:'TEMPLE_ENTRY_REQUIRED'});
+    if(!player||room.id!==TEMPLE_ID&&(room.id!==T1_CINEMA_ID||!player.accountId||
+      googleAuth.authorizedAccount(socket.data.sessionKey)?.accountId!==player.accountId)){
       return ack({ok:false,error:'MEDITATION_UNAVAILABLE'});
     }
     if(!allow(socket,'t1-meditation',20))return ack({ok:false,error:'RATE_LIMIT'});
     if(!player.meditation||player.meditation.start!==data?.sessionStart)return ack({ok:false,error:'MEDITATION_CHANGED'});
     ack(controlMeditation(room,player,data.command,data.revision,Date.now()));
+  });
+  socket.on('temple:activity',async(data,ack)=>{
+    if(typeof ack!=='function')return;
+    const player=templeRoom.players.get(socket.id),command=data?.command;
+    if(socket.data.roomId!==TEMPLE_ID||!player)return ack({ok:false,error:'TEMPLE_UNAVAILABLE'});
+    if(!player.templeEntered)return ack({ok:false,error:'TEMPLE_ENTRY_REQUIRED'});
+    if(!allow(socket,command==='fishHold'?'temple-fishing-hold':'temple-activity',command==='fishHold'?180:60))return ack({ok:false,error:'RATE_LIMIT'});
+    if(command==='rename'){
+      const account=googleAuth.authorizedAccount(socket.data.sessionKey);
+      if(!account||account.accountId!==player.accountId)return ack({ok:false,error:'AUTH_REQUIRED'});
+      const name=validateTempleName(data.name,filterChat);
+      if(!name)return ack({ok:false,error:'INVALID_TEMPLE_NAME'});
+      if(Object.entries(persisted.profiles).some(([id,p])=>id!==account.profileId&&p.templeName?.toLocaleLowerCase('vi')===name.toLocaleLowerCase('vi')))return ack({ok:false,error:'TEMPLE_NAME_TAKEN'});
+      const previous=persisted.profiles[account.profileId];
+      persisted.profiles[account.profileId]={...previous,templeName:name};
+      try{persist();}catch{persisted.profiles[account.profileId]=previous;return ack({ok:false,error:'PERSISTENCE_FAILED'});}
+      for(const session of templeRoom.players.values())if(session.accountId===account.accountId){
+        session.name=name;
+        io.to(TEMPLE_ID).emit('player:avatar',{id:session.id,name,avatar:session.avatar,color:session.color,temporary:true});
+      }
+      return ack({ok:true,name});
+    }
+    if(command==='begin'||command==='useOffering'){
+      if(postureHandsBusy(player)||postureBusy(player.posture,Date.now())||activeEmote(player))return ack({ok:false,error:'TEMPLE_BUSY'});
+      return ack(await afterTempleLanding(player,()=>command==='begin'?temple.begin(player,data):temple.useFromInventory(player,data.kind)));
+    }
+    if(['merch','merchBuy','merchEquip','exchangeFruit'].includes(command)){
+      const account=googleAuth.authorizedAccount(socket.data.sessionKey);
+      const store=()=>({...shop.viewTemple(account),...templeEquipment(player)});
+      if(command==='merch'){
+        if(!data.garden)return ack({ok:true,...store()});
+        const garden=temple.garden(player,{command:'garden',id:data.garden,page:data.page});
+        return ack(garden.ok?{ok:true,...store(),garden}:garden);
+      }
+      if(!account||account.accountId!==player.accountId)return ack({ok:false,error:'AUTH_REQUIRED'});
+      if(command==='exchangeFruit'){
+        const result=shop.exchangeFruit(account,data.seedId,data.amount,data.requestId);
+        if(!result.ok)return ack(result);
+        socket.emit('shop:wallet',shop.view(account));
+        publishTempleInventory(account,socket.id);
+        const updated=data.garden?temple.garden(player,{command:'garden',id:data.garden,page:data.page}):null;
+        return ack({ok:true,...store(),...(updated?.ok&&{garden:updated})});
+      }
+      if(command==='merchBuy'){
+        const result=shop.purchaseTemple(account,data.id,data.requestId,data.quote??null);
+        if(!result.ok)return ack(result);
+        socket.emit('shop:wallet',shop.view(account));
+        publishTempleInventory(account,socket.id);
+        return ack({ok:true,...store()});
+      }
+      const item=shop.viewTemple(account).items.find(entry=>entry.id===data.id);
+      if(!(item?.owned||item?.free)||!isTempleGear(item)||typeof data.equip!=='boolean')return ack({ok:false,error:'ITEM_UNAVAILABLE'});
+      const profile=persisted.profiles[account.profileId],owned=shop.templeOwned(account);
+      const gear=templeGear(profile?.templeGear,owned);
+      const cloud=item.kind==='cloud',time=Date.now();
+      if(!data.equip&&gear[item.kind]!==item.id)return ack({ok:true,...store()});
+      if(cloud&&data.equip){
+        if(cloudIsMounted(player.templeRide)&&player.templeRide.id===item.id)return ack({ok:true,...store()});
+        const error=templeRideProblem(player,item,time);
+        if(error)return ack({ok:false,error});
+      }
+      gear[item.kind]=data.equip?item.id:null;
+      persisted.profiles[account.profileId]={...profile,templeGear:gear};
+      try{persist();}catch{persisted.profiles[account.profileId]=profile;return ack({ok:false,error:'PERSISTENCE_FAILED'});}
+      if(item.kind==='robe'&&data.equip)player.templeOutfit=false;
+      for(const session of templeRoom.players.values()){
+        if(session.accountId!==account.accountId)continue;
+        session.templeGear=gear;
+        if(cloud&&session===player&&data.equip){
+          session.templeRide={id:item.id,start:cloudIsMounted(session.templeRide)?session.templeRide.start:time};
+          publishTempleRide(session,time);
+        }else if(cloud&&session.templeRide?.id!==gear.cloud)endTempleRide(session,time);
+        session.avatar=templeAvatar(session,profile?.avatar,owned);
+        session.color=session.avatar.shirtColor;
+        io.to(TEMPLE_ID).emit('player:avatar',{id:session.id,name:session.name,avatar:session.avatar,color:session.color,temporary:true});
+        io.to(session.id).emit('temple:equipment',templeEquipment(session));
+      }
+      return ack({ok:true,...store()});
+    }
+    if(command==='rhythm')return ack(temple.tapRhythm(player));
+    if(command==='cancel')return ack(temple.cancel(player));
+    if(['fishHook','fishHold','fishAgain','shake'].includes(command))return ack(temple.handleInput(player,command,data));
+    if(command==='ribbonLatest')return ack(temple.latestRibbon(player));
+    if(command==='lanternStock')return ack(temple.lanternStock(player,data.id));
+    if(['garden','seedBuy','plant'].includes(command)){
+      if(command==='plant'&&(postureHandsBusy(player)||postureBusy(player.posture,Date.now())||activeEmote(player)))return ack({ok:false,error:'TEMPLE_BUSY'});
+      const result=command==='plant'?await afterTempleLanding(player,()=>temple.garden(player,data)):temple.garden(player,data);
+      if(command==='seedBuy'&&result.ok){const account=googleAuth.authorizedAccount(socket.data.sessionKey);if(account)socket.emit('shop:wallet',shop.view(account));}
+      return ack(result);
+    }
+    if(command==='outfit'){
+      const original=persisted.profiles['google_'+player.accountId]?.avatar;
+      const owned=shop.templeOwned(playerAccount(player));
+      player.templeOutfit=!player.templeOutfit;
+      player.avatar=templeAvatar(player,original,owned);
+      player.color=player.avatar.shirtColor;
+      io.to(TEMPLE_ID).emit('player:avatar',{id:player.id,name:player.name,avatar:player.avatar,color:player.color,temporary:true});
+      return ack({ok:true,wearing:player.templeOutfit});
+    }
+    ack({ok:false,error:'TEMPLE_UNAVAILABLE'});
   });
   socket.on('icu:action',(data,ack)=>{
     if(typeof ack!=='function')return;
@@ -1773,6 +2200,7 @@ io.on('connection', socket => {
   socket.on('event:equipment',(data={},ack)=>{
     if(typeof ack!=='function')return;
     const room=rooms.get(socket.data.roomId),player=room?.players.get(socket.id);
+    if(room?.id===TEMPLE_ID)return ack({ok:false,error:'TEMPLE_UNAVAILABLE'});
     if(!player?.accountId||googleAuth.authorizedAccount(socket.data.sessionKey)?.accountId!==player.accountId){
       return ack({ok:false,error:'AUTH_REQUIRED'});
     }
@@ -1813,6 +2241,7 @@ io.on('connection', socket => {
   socket.on('player:posture',(data,ack)=>{
     if(typeof ack!=='function')return;
     const room=rooms.get(socket.data.roomId),player=room?.players.get(socket.id);
+    if(room?.id===TEMPLE_ID&&!player?.templeEntered)return ack({ok:false,error:'TEMPLE_ENTRY_REQUIRED'});
     if(!player?.accountId||googleAuth.authorizedAccount(socket.data.sessionKey)?.accountId!==player.accountId)return ack({ok:false,error:'AUTH_REQUIRED'});
     if(!allow(socket,'posture',30))return ack({ok:false,error:'RATE_LIMIT'});
     const previous=player.posture,chest=player.chest,action=data?.action,result=changePlayerPosture(room,player,action);
@@ -1842,8 +2271,16 @@ io.on('connection', socket => {
 server.listen(PORT,()=>console.log(`eParty reconstruction running at http://localhost:${PORT}`));
 
 function validColor(value,fallback){return typeof value==='string'&&/^#[0-9a-fA-F]{6}$/.test(value)?value:fallback;}
+function templeAvatar(player,avatar,owned){
+  const robe=player.templeOutfit?null:templeProduct(templeGearId(player.templeGear?.robe,'robe',owned));
+  const wearing=!!robe||!!player.templeOutfit;
+  const outfit=robe?{...TEMPLE_OUTFIT,shirtColor:robe.color,outfit:robe.color,pantsColor:robe.color}:TEMPLE_OUTFIT;
+  return {...safeAvatar(wearing?{...avatar,...outfit}:avatar,owned),templeRobe:wearing,
+    templeRobeVariant:robe?.id??null,templeCushion:templeGearId(player.templeGear?.cushion,'cushion',owned),
+    templeWeapon:templeGearId(player.templeGear?.weapon,'weapon',owned),templeCloud:cloudIsMounted(player.templeRide)?player.templeRide.id:null};
+}
 function safeAvatar(a={},ownedItems=[]) {
-  const options={gender:['male','female'],faceShape:['round','oval','square'],hairstyle:['short','long','curly','none'],femaleHairStyle:['long','neck'],eyeStyle:['round','narrow','star'],outfitStyle:['casual','formal','jersey'],footwearStyle:['shoes','sandals','slippers']};
+  const options={gender:['male','female'],faceShape:['round','oval','square'],hairstyle:['short','long','curly','none'],femaleHairStyle:['long','neck'],eyeStyle:['round','narrow','star'],outfitStyle:['casual','formal','jersey'],footwearStyle:['shoes']};
   const owned=new Set(ownedItems),requested=String(a?.outfitId||'default');
   const allowedItems=['formal_jacket','formal_pants','formal_shoes','formal_tie','t1_jersey_2023','t1_jersey_2024','t1_jersey_2025','mu_kit_home','mu_kit_away','mu_shorts_home','mu_shorts_away'];
   const equippedItems=[...new Set(Array.isArray(a?.equippedItems)?a.equippedItems:[])].filter(id=>allowedItems.includes(id)&&owned.has(id)&&(id!=='formal_pants'||owned.has('formal_jacket')));

@@ -20,7 +20,7 @@ function readCookie(header, name) {
   return '';
 }
 
-export function installGoogleAuth(app, {port, onSessionEnd, moderation, clientIp, authorizeLogin}) {
+export function installGoogleAuth(app, {port, onSessionEnd, moderation, clientIp, authorizeLogin, registrationStatus}) {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const secret = process.env.GOOGLE_CLIENT_SECRET?.trim();
   const origin = new URL(process.env.PUBLIC_ORIGIN || 'http://localhost:' + port).origin;
@@ -41,12 +41,10 @@ export function installGoogleAuth(app, {port, onSessionEnd, moderation, clientIp
     const session = sessions.get(key);
     return session && session.expiresAt > Date.now() ? session.account : null;
   }
-  function policyRequired(key){
+  const authorizedAccount=key=>{
     const principal=account(key);
-    return !!principal&&!(principal.emailVerified&&moderation.isPrivileged(principal))&&
-      sessions.get(key).acceptedPolicyVersion!==POLICY_VERSION;
-  }
-  const authorizedAccount=key=>policyRequired(key)?null:account(key);
+    return registrationStatus(principal)?null:principal;
+  };
   function revoke(key) {
     if (sessions.delete(key)) onSessionEnd(key);
   }
@@ -88,11 +86,12 @@ export function installGoogleAuth(app, {port, onSessionEnd, moderation, clientIp
   app.get('/api/auth/session', noStore, (req,res) => {
     const suspended=restrictionFor(req);
     const key=sessionKey(req.headers.cookie),principal=suspended?null:account(key);
-    const required=!!principal&&policyRequired(key);
-    const policy=required?{required,version:POLICY_VERSION,challenge:sessions.get(key).policyChallenge??=randomToken()}:null;
+    const registration=registrationStatus(principal);
+    const policy=registration==='POLICY_REQUIRED'?{required:true,version:POLICY_VERSION,challenge:sessions.get(key).policyChallenge??=randomToken()}:null;
     res.json({authenticated:!!principal,enabled,name:principal?.name||null,role:moderation.role(principal),
       restriction:suspended,chatRestriction:moderation.chatRestriction(principal),
-      eventPermissions:required?[]:moderation.eventPermissions(principal),policy});
+      eventPermissions:registration?[]:moderation.eventPermissions(principal),policy,
+      characterRequired:registration==='CHARACTER_REQUIRED'});
   });
   app.post('/api/auth/policy',noStore,(req,res)=>{
     if(!req.is('application/json')||(req.get('Origin')&&req.get('Origin')!==origin)){
@@ -102,7 +101,7 @@ export function installGoogleAuth(app, {port, onSessionEnd, moderation, clientIp
     if(suspended)return res.status(403).json({error:'ACCESS_RESTRICTED',restriction:suspended});
     const key=sessionKey(req.headers.cookie),principal=account(key);
     if(!principal)return res.status(401).json({error:'AUTH_REQUIRED'});
-    if(!policyRequired(key))return res.json({ok:true});
+    if(registrationStatus(principal)!=='POLICY_REQUIRED')return res.json({ok:true});
     const session=sessions.get(key),{accepted,version,challenge}=req.body||{};
     if(accepted!==true)return res.status(400).json({error:'CONSENT_REQUIRED'});
     if(version!==POLICY_VERSION||!session.policyChallenge||challenge!==session.policyChallenge){
@@ -113,7 +112,6 @@ export function installGoogleAuth(app, {port, onSessionEnd, moderation, clientIp
     }catch{
       return res.status(500).json({error:'PERSISTENCE_FAILED'});
     }
-    session.acceptedPolicyVersion=POLICY_VERSION;
     delete session.policyChallenge;
     res.json({ok:true});
   });
@@ -187,5 +185,5 @@ export function installGoogleAuth(app, {port, onSessionEnd, moderation, clientIp
     res.clearCookie(BLOCK_COOKIE,cookieOptions);
     res.json({ok:true});
   });
-  return {account, authorizedAccount, policyRequired, sessionKey, restriction, restrictionFor, enforceSessions, revoke};
+  return {account, authorizedAccount, sessionKey, restriction, restrictionFor, enforceSessions, revoke};
 }

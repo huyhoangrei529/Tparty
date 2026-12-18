@@ -100,14 +100,23 @@
         "faceShape": "round",
         "hairstyle": "short",
         "eyeStyle": "round",
-        "outfitStyle": "casual"
+        "outfitStyle": "casual",
+        "footwearStyle": "shoes"
       },
-      "updatedAt": 1795821666275
+      "updatedAt": 1797501267283,
+      "registrationCompleted": true,
+      "templeName": "Doryunnims",
+      "templeGear": {
+        "robe": "temple_ruby_robe",
+        "cushion": "temple_ruby_cushion",
+        "weapon": "temple_weapon_lotus_red",
+        "cloud": "temple_cloud_five_color"
+      }
     },
     "google_109182212798040323921": {
-      "name": "Linhdethuong",
+      "name": "Rei",
       "avatar": {
-        "gender": "female",
+        "gender": "male",
         "femaleHairStyle": "long",
         "femaleLowerOutfit": "shorts",
         "skin": "#e6b38a",
@@ -137,9 +146,51 @@
         "faceShape": "round",
         "hairstyle": "short",
         "eyeStyle": "round",
-        "outfitStyle": "casual"
+        "outfitStyle": "casual",
+        "footwearStyle": "shoes"
       },
-      "updatedAt": 1795748475432
+      "updatedAt": 1797478346315,
+      "registrationCompleted": true,
+      "templeName": "Thích Minh Tâm"
+    },
+    "google_115418508605962147360": {
+      "name": "Hoàng Phạm",
+      "avatar": {
+        "gender": "male",
+        "femaleHairStyle": "long",
+        "femaleLowerOutfit": "skirt",
+        "skin": "#e6b38a",
+        "outfit": "#f2eee6",
+        "shirtColor": "#f2eee6",
+        "pantsColor": "#17202d",
+        "skirtColor": "#102b50",
+        "shortsColor": "#102b50",
+        "muHomeShortsColor": "#d20b2f",
+        "muAwayShortsColor": "#0860bd",
+        "stripeColor": "#f2eee6",
+        "shoeColor": "#f5f0e7",
+        "hairColor": "#17263a",
+        "eyeColor": "#392719",
+        "marking": "",
+        "markingColor": "#ffffff",
+        "showMarking": true,
+        "muJerseyNumber": "",
+        "muShortsNumber": "",
+        "formalShirtColor": "#ffffff",
+        "jacketColor": "#c8102e",
+        "formalPantsColor": "#c8102e",
+        "tieColor": "#142750",
+        "formalShoesColor": "#17191d",
+        "outfitId": "default",
+        "equippedItems": [],
+        "faceShape": "round",
+        "hairstyle": "short",
+        "eyeStyle": "round",
+        "outfitStyle": "casual",
+        "footwearStyle": "shoes"
+      },
+      "updatedAt": 1797501317001,
+      "registrationCompleted": true
     }
   },
   "wallets": {
@@ -176,27 +227,257 @@
       "ownedItems": []
     },
     "google_113751766532566340795": {
-      "coins": 50,
+      "coins": 55,
       "ownedItems": [
         "formal_jacket",
         "formal_pants",
         "formal_tie"
       ],
-      "transactions": [],
+      "transactions": [
+        {
+          "id": "level:2",
+          "reason": "level",
+          "amount": 5,
+          "createdAt": 1797086725900,
+          "type": "progression_reward"
+        },
+        {
+          "id": "7b282b67-50aa-485f-afa5-0c14ec1adf3f",
+          "type": "temple_offering",
+          "itemId": "temple_lotus_lantern",
+          "station": "lotus",
+          "wish": "bình an",
+          "createdAt": 1797276099300
+        },
+        {
+          "id": "4c09d14d-652f-42e4-b415-e309ab0cb695",
+          "type": "temple_offering",
+          "itemId": "temple_lotus_lantern",
+          "station": "lotus",
+          "wish": "bình an",
+          "createdAt": 1797276117756
+        },
+        {
+          "id": "04ada062-a043-4abe-b879-ed8167fa2b27",
+          "type": "temple_offering",
+          "itemId": "temple_beeswax",
+          "station": "candle-0-0",
+          "createdAt": 1797337790061
+        },
+        {
+          "id": "b35ebc42-1653-4e1b-9622-6e23aadb2d96",
+          "type": "temple_offering",
+          "itemId": "temple_patriarch_flowers",
+          "station": "flowers-0-0",
+          "createdAt": 1797337810076
+        },
+        {
+          "id": "bf6a1805-7205-4589-9dcc-12874ba288b5",
+          "type": "temple_offering",
+          "itemId": "temple_patriarch_flowers",
+          "station": "flowers-0-1",
+          "createdAt": 1797337821847
+        },
+        {
+          "id": "348f0374-5d44-40d6-a7b7-b7000e8e0b7b",
+          "type": "temple_offering",
+          "itemId": "temple_beeswax",
+          "station": "candle-1-0",
+          "createdAt": 1797337833316
+        },
+        {
+          "id": "d5cd24cd-61a8-4a8e-b4a9-a21e54794fd1",
+          "type": "temple_offering",
+          "itemId": "temple_beeswax",
+          "station": "candle-0-0",
+          "createdAt": 1797338888342
+        },
+        {
+          "id": "da2c587b-d998-48b9-8826-a32d67b290ef",
+          "type": "temple_offering",
+          "itemId": "temple_incense",
+          "station": "hallIncense",
+          "createdAt": 1797342818686
+        },
+        {
+          "id": "4312ed0a-60b8-4b67-92c9-fcb109342cf5",
+          "type": "temple_offering",
+          "itemId": "temple_beeswax",
+          "station": "candle-0-0",
+          "createdAt": 1797342935733
+        },
+        {
+          "id": "8fd12e18-247a-4162-a1c3-23e47337a25c",
+          "type": "temple_offering",
+          "itemId": "temple_beeswax",
+          "station": "candle-0-1",
+          "createdAt": 1797342945147
+        },
+        {
+          "id": "cc8ec7b4-172f-4cf3-9d03-7c84d5cb08f9",
+          "type": "temple_offering",
+          "itemId": "temple_beeswax",
+          "station": "candle-0-2",
+          "createdAt": 1797342953439
+        },
+        {
+          "id": "f6047afe-55bc-45b0-8985-50e58666bd59",
+          "type": "temple_offering",
+          "itemId": "temple_beeswax",
+          "station": "candle-0-3",
+          "createdAt": 1797342965539
+        },
+        {
+          "id": "7220fec8-973c-4349-a67b-20e246b5511f",
+          "type": "temple_offering",
+          "itemId": "temple_patriarch_flowers",
+          "station": "flowers-0-0",
+          "createdAt": 1797342980575
+        },
+        {
+          "id": "4ab53874-3a2a-42fa-bc0a-d868c4fbf011",
+          "type": "temple_offering",
+          "itemId": "temple_lotus_lantern",
+          "station": "lotus-2",
+          "wish": "bình an",
+          "createdAt": 1797398091202
+        },
+        {
+          "id": "bfcaa58a-d943-4338-a99c-d185e5da343f",
+          "type": "temple_offering",
+          "itemId": "temple_incense",
+          "station": "incense",
+          "createdAt": 1797398122808
+        },
+        {
+          "id": "edfaaf1f-d2fc-418b-b678-2b9b297be0d2",
+          "type": "temple_offering",
+          "itemId": "temple_incense",
+          "station": "incense",
+          "createdAt": 1797398142230
+        },
+        {
+          "id": "8c4c37d7-bfc6-41b3-be70-4fa04e7cd2b8",
+          "type": "temple_offering",
+          "itemId": "temple_incense",
+          "station": "hallIncense",
+          "createdAt": 1797398337621
+        },
+        {
+          "id": "8394f8ac-b533-479a-83b7-ec8389000996",
+          "type": "temple_offering",
+          "itemId": "temple_incense",
+          "station": "hallIncense-0",
+          "createdAt": 1797398365848
+        },
+        {
+          "id": "mission:achievements:lifetime:achievement_level_5:copper",
+          "currency": "copper",
+          "amount": 30,
+          "createdAt": 1797439922186,
+          "reason": "mission",
+          "type": "progression_reward"
+        },
+        {
+          "id": "mission:achievements:lifetime:achievement_level_5:temple_incense",
+          "itemId": "temple_incense",
+          "quantity": 10,
+          "createdAt": 1797439922186,
+          "reason": "mission",
+          "type": "progression_reward"
+        },
+        {
+          "id": "0d27fb06-ebc0-47c5-be8d-4a9a94e0b9db",
+          "type": "temple_offering",
+          "itemId": "temple_lotus_lantern",
+          "station": "lotus",
+          "wish": "bình an",
+          "createdAt": 1797502248125
+        },
+        {
+          "id": "2330a147-250f-4842-822c-2d34e385fdc0",
+          "type": "temple_offering",
+          "itemId": "temple_lotus_lantern",
+          "station": "lotus-2",
+          "wish": "bình an",
+          "createdAt": 1797502936698
+        },
+        {
+          "id": "264eda15-9b92-4346-a4c2-3e0a6ee13cf0",
+          "type": "temple_offering",
+          "itemId": "temple_lotus_lantern",
+          "station": "lotus-2",
+          "wish": "hahaha",
+          "createdAt": 1797502954876
+        }
+      ],
       "startingReward": {
         "amount": 50,
         "migratedFrom": 100,
         "migratedAt": 1795816506623
+      },
+      "templeWelcomeIncense": true,
+      "templeMerchStock": {
+        "temple_incense": 25
+      },
+      "templeXpEffect": {
+        "activatedAt": 1797398365863,
+        "expiresAt": 1797398665863
+      },
+      "balances": {
+        "copper": 30
       }
     },
     "google_109182212798040323921": {
       "coins": 80,
       "ownedItems": [],
-      "transactions": [],
+      "transactions": [
+        {
+          "id": "62123579-0022-4f44-ad51-a1f9c8014f11",
+          "type": "temple_offering",
+          "itemId": "temple_incense",
+          "station": "incense",
+          "createdAt": 1797414435686
+        },
+        {
+          "id": "9363c927-d250-4c4b-8a8f-52a86ca359b0",
+          "type": "temple_offering",
+          "itemId": "temple_incense",
+          "station": "incense",
+          "createdAt": 1797436118745
+        },
+        {
+          "id": "mission:daily:2026-12-16:incense:copper",
+          "currency": "copper",
+          "amount": 5,
+          "createdAt": 1797480503037,
+          "reason": "mission",
+          "type": "progression_reward"
+        },
+        {
+          "id": "mission:daily:2026-12-17:cinema:copper",
+          "currency": "copper",
+          "amount": 10,
+          "createdAt": 1797480505789,
+          "reason": "mission",
+          "type": "progression_reward"
+        }
+      ],
       "startingReward": {
         "amount": 80,
         "migratedFrom": 100,
         "migratedAt": 1795816578736
+      },
+      "templeWelcomeIncense": true,
+      "templeMerchStock": {
+        "temple_incense": 13
+      },
+      "templeXpEffect": {
+        "activatedAt": 1797436118748,
+        "expiresAt": 1797436418748
+      },
+      "balances": {
+        "copper": 15
       }
     },
     "google_103345137927706958413": {
@@ -222,25 +503,607 @@
   "chairAllocations": [],
   "missions": {
     "google_113751766532566340795": {
-      "totalXp": 10,
+      "totalXp": 237.8,
+      "highestRewardedLevel": 5,
+      "unlocked": [],
+      "claimed": [],
+      "day": {
+        "key": "2026-12-16",
+        "progress": {
+          "login": 1,
+          "action": 1,
+          "cinema": 1,
+          "attendance": 600000,
+          "seat": 1
+        },
+        "xp": 18,
+        "bonus": false,
+        "chatIds": []
+      },
+      "totalXpTenths": 800,
+      "totalXpHundredths": 103780,
+      "version": 2,
+      "lifetimeXpHundredths": 23780,
+      "previousXpHundredths": 23780,
+      "daily": {
+        "key": "2026-12-18",
+        "progress": {
+          "login": 1,
+          "bow": 6
+        },
+        "seen": {
+          "bow:de0e1e8f-6fd9-4180-9795-f877bf357133:0": true,
+          "bow:de0e1e8f-6fd9-4180-9795-f877bf357133:1": true,
+          "bow:de0e1e8f-6fd9-4180-9795-f877bf357133:2": true,
+          "bow:a70c2796-7ff0-486f-85ca-fee8eb8faaeb:0": true,
+          "bow:a70c2796-7ff0-486f-85ca-fee8eb8faaeb:1": true,
+          "bow:a70c2796-7ff0-486f-85ca-fee8eb8faaeb:2": true
+        }
+      },
+      "weekly": {
+        "key": "2026-12-14",
+        "progress": {
+          "weekly_sweep": 2,
+          "weekly_templeSit": 281747,
+          "weekly_watch": 27099,
+          "weekly_bow": 6
+        },
+        "seen": {}
+      },
+      "lifetime": {
+        "sweep": 2,
+        "templeSit": 281747,
+        "fish": 1,
+        "bow": 6
+      },
+      "streak": {
+        "days": 3,
+        "longest": 3,
+        "last": "2026-12-18"
+      },
+      "entitlements": {
+        "daily:2026-12-16:login": {
+          "mission": {
+            "id": "login",
+            "category": "daily",
+            "event": "login",
+            "name": "Đăng nhập điểm danh",
+            "description": "Đăng nhập mỗi ngày",
+            "target": 1,
+            "xp": 10,
+            "copper": 0,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-16",
+          "claimedAt": 1797354000000,
+          "version": 1
+        },
+        "daily:2026-12-16:cinema": {
+          "mission": {
+            "id": "cinema",
+            "category": "daily",
+            "event": "cinema",
+            "name": "Tham gia một phòng chiếu",
+            "description": "Vào một rạp bất kì",
+            "target": 1,
+            "xp": 7,
+            "copper": 10,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-16",
+          "claimedAt": 1797354000000,
+          "version": 1
+        },
+        "daily:2026-12-16:seat": {
+          "mission": {
+            "id": "seat",
+            "category": "daily",
+            "event": "seat",
+            "name": "Chọn một chỗ ngồi",
+            "description": "Ngồi vào một ghế trống",
+            "target": 1,
+            "xp": 5,
+            "copper": 0,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-16",
+          "claimedAt": 1797354000000,
+          "version": 1
+        },
+        "daily:2026-12-16:action": {
+          "mission": {
+            "id": "action",
+            "category": "daily",
+            "event": "action",
+            "name": "Thực hiện một hành động",
+            "description": "Hoàn thành một động tác",
+            "target": 1,
+            "xp": 5,
+            "copper": 0,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-16",
+          "claimedAt": 1797354000000,
+          "version": 1
+        },
+        "daily:2026-12-16:attendance": {
+          "mission": {
+            "id": "attendance",
+            "category": "daily",
+            "event": "attendance",
+            "name": "Ở lại cùng bạn bè",
+            "description": "Tích lũy 10 phút trong các rạp",
+            "target": 600000,
+            "xp": 16,
+            "copper": 10,
+            "silver": 1,
+            "duration": true,
+            "items": []
+          },
+          "period": "2026-12-16",
+          "claimedAt": 1797354000000,
+          "version": 1
+        },
+        "achievements:lifetime:achievement_level_5": {
+          "mission": {
+            "id": "achievement_level_5",
+            "category": "achievements",
+            "event": "level",
+            "name": "Đạt cấp 5",
+            "description": "Bước đầu trên con đường tu luyện",
+            "target": 5,
+            "xp": 0,
+            "copper": 30,
+            "silver": 0,
+            "duration": false,
+            "items": [
+              {
+                "itemId": "temple_incense",
+                "quantity": 10,
+                "name": "Linh hương",
+                "kind": "offering"
+              }
+            ]
+          },
+          "period": "lifetime",
+          "earnedAt": 1797413956806,
+          "version": 2,
+          "claimedAt": 1797439922186
+        },
+        "daily:2026-12-16:sweep": {
+          "mission": {
+            "id": "sweep",
+            "category": "daily",
+            "event": "sweep",
+            "name": "Quét sân vườn",
+            "description": "Ra sân, di chuyển tới chỗ có lá để quét sân",
+            "target": 1,
+            "xp": 8,
+            "copper": 5,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-16",
+          "earnedAt": 1797437124978,
+          "version": 2
+        },
+        "daily:2026-12-17:login": {
+          "mission": {
+            "id": "login",
+            "category": "daily",
+            "event": "login",
+            "name": "Đăng nhập điểm danh",
+            "description": "Đăng nhập mỗi ngày",
+            "target": 1,
+            "xp": 10,
+            "copper": 0,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-17",
+          "earnedAt": 1797440400075,
+          "version": 2
+        },
+        "daily:2026-12-17:cinema": {
+          "mission": {
+            "id": "cinema",
+            "category": "daily",
+            "event": "cinema",
+            "name": "Tham gia một phòng chiếu",
+            "description": "Vào một rạp bất kì",
+            "target": 1,
+            "xp": 7,
+            "copper": 10,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-17",
+          "earnedAt": 1797443574746,
+          "version": 2
+        },
+        "daily:2026-12-17:action": {
+          "mission": {
+            "id": "action",
+            "category": "daily",
+            "event": "action",
+            "name": "Thực hiện một hành động",
+            "description": "Hoàn thành một động tác",
+            "target": 1,
+            "xp": 5,
+            "copper": 0,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-17",
+          "earnedAt": 1797444602117,
+          "version": 2
+        },
+        "daily:2026-12-17:attendance": {
+          "mission": {
+            "id": "attendance",
+            "category": "daily",
+            "event": "attendance",
+            "name": "Ở lại cùng bạn bè",
+            "description": "Tích lũy 10 phút trong các rạp",
+            "target": 600000,
+            "xp": 16,
+            "copper": 10,
+            "silver": 1,
+            "duration": true,
+            "items": []
+          },
+          "period": "2026-12-17",
+          "earnedAt": 1797491578123,
+          "version": 2
+        },
+        "daily:2026-12-17:seat": {
+          "mission": {
+            "id": "seat",
+            "category": "daily",
+            "event": "seat",
+            "name": "Chọn một chỗ ngồi",
+            "description": "Ngồi vào một ghế trống",
+            "target": 1,
+            "xp": 5,
+            "copper": 0,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-17",
+          "earnedAt": 1797498503216,
+          "version": 2
+        },
+        "daily:2026-12-18:login": {
+          "mission": {
+            "id": "login",
+            "category": "daily",
+            "event": "login",
+            "name": "Đăng nhập điểm danh",
+            "description": "Đăng nhập mỗi ngày",
+            "target": 1,
+            "xp": 10,
+            "copper": 0,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-18",
+          "earnedAt": 1797560789473,
+          "version": 2
+        }
+      }
+    },
+    "google_109182212798040323921": {
+      "totalXp": 18,
       "highestRewardedLevel": 1,
       "unlocked": [],
       "claimed": [],
       "day": {
-        "key": "2026-12-08",
+        "key": "2026-12-16",
+        "progress": {
+          "login": 1
+        },
+        "xp": 5,
+        "bonus": false,
+        "chatIds": []
+      },
+      "totalXpHundredths": 16700,
+      "version": 2,
+      "lifetimeXpHundredths": 6700,
+      "previousXpHundredths": 1800,
+      "daily": {
+        "key": "2026-12-17",
         "progress": {
           "login": 1,
           "cinema": 1,
-          "attendance": 273879,
+          "attendance": 204140,
           "seat": 1
         },
-        "xp": 10,
+        "seen": {}
+      },
+      "weekly": {
+        "key": "2026-12-14",
+        "progress": {},
+        "seen": {}
+      },
+      "lifetime": {},
+      "streak": {
+        "days": 1,
+        "longest": 1,
+        "last": "2026-12-16"
+      },
+      "entitlements": {
+        "daily:2026-12-16:login": {
+          "mission": {
+            "id": "login",
+            "category": "daily",
+            "event": "login",
+            "name": "Đăng nhập điểm danh",
+            "description": "Đăng nhập mỗi ngày",
+            "target": 1,
+            "xp": 10,
+            "copper": 0,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-16",
+          "claimedAt": 1797354000000,
+          "version": 1
+        },
+        "daily:2026-12-16:incense": {
+          "mission": {
+            "id": "incense",
+            "category": "daily",
+            "event": "incense",
+            "name": "Thắp một nén hương",
+            "description": "Thắp hương ở chùa An Lạc",
+            "target": 1,
+            "xp": 7,
+            "copper": 5,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-16",
+          "earnedAt": 1797414435686,
+          "version": 2,
+          "claimedAt": 1797480503037
+        },
+        "daily:2026-12-17:login": {
+          "mission": {
+            "id": "login",
+            "category": "daily",
+            "event": "login",
+            "name": "Đăng nhập điểm danh",
+            "description": "Đăng nhập mỗi ngày",
+            "target": 1,
+            "xp": 10,
+            "copper": 0,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-17",
+          "earnedAt": 1797478328931,
+          "version": 2,
+          "claimedAt": 1797480504719
+        },
+        "daily:2026-12-17:cinema": {
+          "mission": {
+            "id": "cinema",
+            "category": "daily",
+            "event": "cinema",
+            "name": "Tham gia một phòng chiếu",
+            "description": "Vào một rạp bất kì",
+            "target": 1,
+            "xp": 7,
+            "copper": 10,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-17",
+          "earnedAt": 1797478482416,
+          "version": 2,
+          "claimedAt": 1797480505789
+        },
+        "daily:2026-12-17:seat": {
+          "mission": {
+            "id": "seat",
+            "category": "daily",
+            "event": "seat",
+            "name": "Chọn một chỗ ngồi",
+            "description": "Ngồi vào một ghế trống",
+            "target": 1,
+            "xp": 5,
+            "copper": 0,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-17",
+          "earnedAt": 1797478602641,
+          "version": 2,
+          "claimedAt": 1797480506580
+        }
+      }
+    },
+    "google_103345137927706958413": {
+      "totalXp": 5,
+      "highestRewardedLevel": 1,
+      "unlocked": [],
+      "claimed": [],
+      "day": {
+        "key": "2026-12-12",
+        "progress": {
+          "login": 1
+        },
+        "xp": 5,
         "bonus": false,
         "chatIds": []
       }
+    },
+    "google_115418508605962147360": {
+      "version": 2,
+      "totalXpHundredths": 0,
+      "lifetimeXpHundredths": 0,
+      "previousXpHundredths": 0,
+      "daily": {
+        "key": "2026-12-17",
+        "progress": {
+          "login": 1,
+          "cinema": 1,
+          "media": 1,
+          "attendance": 600000,
+          "seat": 1
+        },
+        "seen": {}
+      },
+      "weekly": {
+        "key": "2026-12-14",
+        "progress": {
+          "weekly_media": 1,
+          "weekly_watch": 657621
+        },
+        "seen": {}
+      },
+      "lifetime": {},
+      "streak": {
+        "days": 0,
+        "longest": 0,
+        "last": null
+      },
+      "entitlements": {
+        "daily:2026-12-17:login": {
+          "mission": {
+            "id": "login",
+            "category": "daily",
+            "event": "login",
+            "name": "Đăng nhập điểm danh",
+            "description": "Đăng nhập mỗi ngày",
+            "target": 1,
+            "xp": 10,
+            "copper": 0,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-17",
+          "earnedAt": 1797501317009,
+          "version": 2
+        },
+        "daily:2026-12-17:cinema": {
+          "mission": {
+            "id": "cinema",
+            "category": "daily",
+            "event": "cinema",
+            "name": "Tham gia một phòng chiếu",
+            "description": "Vào một rạp bất kì",
+            "target": 1,
+            "xp": 7,
+            "copper": 10,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-17",
+          "earnedAt": 1797501419360,
+          "version": 2
+        },
+        "daily:2026-12-17:media": {
+          "mission": {
+            "id": "media",
+            "category": "daily",
+            "event": "media",
+            "name": "Chia sẻ một nội dung",
+            "description": "Thêm một nội dung media",
+            "target": 1,
+            "xp": 6,
+            "copper": 0,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-17",
+          "earnedAt": 1797501431442,
+          "version": 2
+        },
+        "daily:2026-12-17:seat": {
+          "mission": {
+            "id": "seat",
+            "category": "daily",
+            "event": "seat",
+            "name": "Chọn một chỗ ngồi",
+            "description": "Ngồi vào một ghế trống",
+            "target": 1,
+            "xp": 5,
+            "copper": 0,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-17",
+          "earnedAt": 1797501462815,
+          "version": 2
+        },
+        "daily:2026-12-17:attendance": {
+          "mission": {
+            "id": "attendance",
+            "category": "daily",
+            "event": "attendance",
+            "name": "Ở lại cùng bạn bè",
+            "description": "Tích lũy 10 phút trong các rạp",
+            "target": 600000,
+            "xp": 16,
+            "copper": 10,
+            "silver": 1,
+            "duration": true,
+            "items": []
+          },
+          "period": "2026-12-17",
+          "earnedAt": 1797502030929,
+          "version": 2
+        }
+      },
+      "claimed": [],
+      "unlocked": []
     }
   },
   "t1Invitations": {
     "dd812169844a187618d69bc4e1e3ee6c41b56b6e2e13d2f716bb89f4077c836a": 1797319132155
-  }
+  },
+  "templeVisits": {
+    "day": "2026-12-18",
+    "ids": [
+      "113751766532566340795"
+    ]
+  },
+  "templeRibbons": [],
+  "templePrayerLast": {
+    "113751766532566340795": {
+      "id": "7ff74841-5516-40e4-8c89-52b8ca4de333",
+      "slot": 7,
+      "at": 1797183993785,
+      "wish": "hello",
+      "createdAt": 1797183993785,
+      "expiresAt": 1797356793785
+    }
+  },
+  "templeLanterns": [],
+  "templeOfferings": [],
+  "templeIndoorIncense": []
 }

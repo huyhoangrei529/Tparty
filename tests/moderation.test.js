@@ -12,6 +12,66 @@ const status=code=>error=>error.code===code;
 const hour={unit:'hours',value:1};
 const permanent={unit:'permanent'};
 
+test('word-filter escalation respects windows, submitted clean chat, muted attempts and restart',()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'eparty-chat-strikes-'));
+  try{
+    let mod=createModeration({dir});
+    const player=user('filter-player','filter@example.org');
+    mod.register(player,'127.0.0.1');
+    const start=Date.now(),minute=60_000;
+    const send=(id,offset,matched=true,allowed=true)=>mod.checkChatAttempt(player,{matched,allowed,requestId:id,ip:'127.0.0.1'},start+offset*minute);
+    assert.equal(send('first',0).enforced,false);
+    assert.equal(send('late',16).enforced,false);
+    send('valid',17,false);
+    assert.equal(send('new-first',19).enforced,false);
+    assert.equal(send('new-second',20).enforced,true);
+    assert.equal(mod.chatRestriction(player,start+20*minute).remainingMs,60*minute);
+    mod=createModeration({dir});
+    assert.equal(send('new-second',20).duplicate,true);
+    send('muted-clean',21,false,false);
+    assert.equal(send('third',23,true,false).enforced,true);
+    assert.equal(mod.chatRestriction(player,start+23*minute).remainingMs,24*60*minute);
+    assert.equal(send('fourth',24,true,false).enforced,true);
+    assert.equal(mod.access(player,'127.0.0.1',start+24*minute).type,'account');
+  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('confirmed Gemini cases are counted once per message and use trusted public IP for the third case',()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'eparty-gemini-strikes-'));
+  try{
+    const mod=createModeration({dir});
+    const owner=user('owner',OWNER_EMAIL),target=user('target','target@example.org');
+    for(const account of [owner,target])mod.register(account,'8.8.4.4');
+    const record=(messageId,reporterId)=>mod.recordReport({roomId:'rap1',category:'chat',messageId,reporterId,
+      targetId:target.accountId,targetIp:'8.8.4.4',ai:{status:'pending'}});
+    const result={status:'completed',assessment:{violation:true}};
+    const first=record('m1','p1'),other=record('m1','p2');
+    assert.deepEqual(mod.saveAiReview(first,result,{confirmed:true}),{roomId:'rap1',messageId:'m1'});
+    assert.equal(mod.saveAiReview(other,result,{confirmed:true}),undefined);
+    assert.ok(mod.chatRestriction(target).remainingMs<=3_600_000);
+    mod.saveAiReview(record('m2','p1'),result,{confirmed:true});
+    assert.ok(mod.chatRestriction(target).remainingMs>23*3_600_000);
+    mod.saveAiReview(record('m3','p1'),result,{confirmed:true});
+    assert.equal(mod.access(target,'8.8.4.4').type,'ip');
+    assert.equal(mod.access(owner,'8.8.4.4'),null);
+    assert.equal(mod.list(owner,'audit').total,3);
+  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('initial policy consent follows the Google account across database reloads',()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'eparty-policy-'));
+  try{
+    const first=user('first-player','first@example.org'),second=user('second-player','second@example.org');
+    let moderation=createModeration({dir});
+    for(const account of [first,second])moderation.register(account,'192.0.2.25');
+    assert.equal(moderation.hasPolicyAcceptance(first),false);
+    moderation.recordPolicyAcceptance(first,'2026-11-27.2',Date.now());
+    moderation=createModeration({dir});
+    assert.equal(moderation.hasPolicyAcceptance(first),true);
+    assert.equal(moderation.hasPolicyAcceptance(second),false);
+  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
 test('T1 access and independent action settings default to locked and persist with an audit trail',()=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'eparty-t1-cinema-'));
   try{
