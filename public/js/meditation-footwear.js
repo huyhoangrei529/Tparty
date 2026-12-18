@@ -17,8 +17,7 @@ function bareFeet(u){
   });
 }
 
-export function dropMeditationShoes(parent,avatar,position){
-  const placement=meditationFootwearPlacement(position.x,position.z,position.rotation);
+export function dropMeditationShoes(parent,avatar,position,placement=meditationFootwearPlacement(position.x,position.z,position.rotation)){
   const objects=shoesFor(avatar).map((source,index)=>{
     const shoe=source.clone(true),root=new THREE.Group(),p=placement[index];
     root.name='Giày cá nhân cạnh bậc đá';
@@ -28,7 +27,7 @@ export function dropMeditationShoes(parent,avatar,position){
       part.castShadow=false;part.receiveShadow=false;part.material=part.material.clone();
     });
     root.position.set(p.x,0,p.z);root.rotation.y=p.rotation;
-    root.position.y=-new THREE.Box3().setFromObject(root).min.y+.002;
+    root.position.y=(p.y??0)-new THREE.Box3().setFromObject(root).min.y+.002;
     root.visible=false;parent.add(root);
     return root;
   });
@@ -49,7 +48,8 @@ export function updateMeditationFootwear(avatar,state,time,props,visible,rig,app
   const u=avatar.userData;
   if(u.icuFootwear)return;
   if(!state&&!u.meditationFeetActive)return;
-  const age=state?(state.bare?MEDITATION_FOOTWEAR_MS:Math.max(0,time-state.at)):0;
+  const age=state?(state.bare?MEDITATION_FOOTWEAR_MS:state.restoring?
+    Math.max(0,MEDITATION_FOOTWEAR_MS-(time-state.at)):Math.max(0,time-state.at)):0;
   const selected=shoesFor(avatar),feet=state?bareFeet(u):u.bareFeet;
   u.meditationFeetActive=!!state;
   const footColor=u.avatarAppearance?.sockColor||u.avatarAppearance?.skin||'#e6b38a';

@@ -27,6 +27,7 @@ const actionNames={admin_granted:'Bổ nhiệm quản trị viên',admin_revoked
   report_status:'Đổi trạng thái báo cáo',chat_created:'Cấm chat',account_created:'Cấm tài khoản',
   ip_created:'Cấm IP',combined_created:'Cấm tài khoản và IP',revoke:'Gỡ hạn chế',
   revoke_group:'Gỡ cả hai lệnh cấm',update:'Sửa hạn chế',ai_decision:'Duyệt nhận định Gemini',
+  chat_filter:'Xử lý theo bộ lọc từ cấm',chat_gemini:'Xử lý xác nhận Gemini',remove_chat:'Gỡ tin nhắn',
   playback_add:'Thêm vào hàng chờ',playback_move:'Đổi thứ tự phát',playback_remove:'Gỡ mục khỏi hàng chờ',
   playback_now:'Phát ngay mục đã chọn',playback_replace:'Thay nội dung đang phát',playback_skip:'Bỏ qua nội dung',
   playback_stop:'Dừng phát',playback_pause:'Tạm dừng',playback_resume:'Phát tiếp',playback_restart:'Phát từ đầu',
@@ -338,6 +339,8 @@ export function createModerationUi({openModal,closeModals,closeChatReport,toast,
           const line=node('div',null,'admin-evidence'+(message.reported?' reported':''));
           line.append(node('b',message.name),node('time',date(message.at)),
             node('p',message.message||(message.hasImage?'Đã gửi ảnh':'')));
+          if(typeof message.filteredMessage==='string'&&message.filteredMessage!==message.message)
+            line.append(node('p','Bản hiển thị: '+message.filteredMessage));
           if(message.image)line.append(attachment(message.image));
           section.append(line);
         }
@@ -346,8 +349,14 @@ export function createModerationUi({openModal,closeModals,closeChatReport,toast,
         const ai=item.ai||{status:'manual'};
         const panel=node('section',null,'admin-card');
         const aiStates={pending:'Chờ Gemini đánh giá',completed:'Gemini đã đánh giá',failed:'Gemini xử lý thất bại',manual:'Cần duyệt thủ công'};
-        panel.append(node('h4','Đánh giá tham khảo của Gemini'),
+        const reasons={unconfigured:'Máy chủ chưa cấu hình Gemini',privacy:'Cần bảo vệ nội dung riêng tư',
+          timeout:'Quá thời gian chờ',network:'Không kết nối được',rate_limited:'Hạn mức hoặc giới hạn tốc độ',
+          unavailable:'Dịch vụ tạm thời không khả dụng',model_unavailable:'Mô hình không khả dụng',authentication:'Lỗi xác thực Gemini',
+          provider_cooldown:'Tạm ngưng gọi Gemini sau lỗi',request_rejected:'Yêu cầu bị từ chối',
+          no_conclusion:'Gemini chưa cho kết luận',invalid_response:'Phản hồi không hợp lệ',review_failed:'Chưa lưu được kết quả'};
+        panel.append(node('h4','Đánh giá của Gemini'),
           keyValues({'Trạng thái':aiStates[ai.status],
+            'Lý do':reasons[ai.reason],
             'Duyệt của quản trị viên':item.aiDecision?.decision==='accepted'?'Đã chấp nhận':
               item.aiDecision?.decision==='rejected'?'Đã bác bỏ':'Chưa quyết định'}));
         if(ai.assessment){
@@ -365,6 +374,9 @@ export function createModerationUi({openModal,closeModals,closeChatReport,toast,
         }
         panel.append(button('Cập nhật đánh giá',()=>openReport(id)));
         section.append(panel);
+        if(item.removedAt)section.append(node('p','Tin nhắn đã được gỡ lúc '+date(item.removedAt)));
+        else if(item.messageId&&!item.purgedAt)section.append(button('Gỡ tin nhắn',
+          ()=>action({action:'remove_chat',reportId:id},()=>openReport(id))));
       }
       const processing=select({pending:statuses.pending,review:statuses.review,resolved:statuses.resolved,dismissed:statuses.dismissed},item.status);
       const row=node('div',null,'admin-row');

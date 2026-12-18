@@ -224,7 +224,7 @@ export function resetArmJoints(avatar){
     limb.clavicle.visible=false;
     limb.restingHand.visible=true;
     limb.articulatedHand.visible=false;
-    for(const {base,tip,restAngle} of limb.fingers){base.rotation.x=0;tip.rotation.x=0;base.rotation.z=restAngle??0;}
+    for(const {base,tip,restAngle} of limb.fingers){base.rotation.x=0;tip.rotation.x=0;base.rotation.z=restAngle??0;base.position.z=0;}
   }
   avatar.upperBodyRig.position.set(0,0,0);
   avatar.upperBodyRig.quaternion.identity();
@@ -237,10 +237,11 @@ export function applyAvatarAction(avatar,pose,fade,rig,{seated=false,externalAir
   const weight=pose.weight*fade;
   const handsWeight=(pose.handWeight??pose.weight)*fade;
   if(weight<=0&&handsWeight<=0)return;
-  if(!seated&&(pose.sway||pose.drop||pose.air||pose.feet)){
+  if(!seated&&(pose.sway||pose.shiftZ||pose.drop||pose.air||pose.feet)){
     const base=u.body.position.clone();
     u.body.position.x+=(pose.sway||0)*weight;
     u.body.position.y+=((pose.air||0)-externalAir-(pose.drop||0))*weight;
+    u.body.position.z+=(pose.shiftZ||0)*weight;
     for(const [i,leg] of u.legs.entries()){
       const desired=pose.feet?.[i]||[leg.position.x,0,0];
       const target=new Vector3(0,-rig.shin,0).applyQuaternion(u.knees[i].quaternion);
@@ -256,11 +257,12 @@ export function applyAvatarAction(avatar,pose,fade,rig,{seated=false,externalAir
     }
   }
   const torsoWeight=weight*(seated?(pose.seatedUpperBody||0):1);
-  if(torsoWeight&&(pose.leanX||pose.leanZ||pose.twist||pose.upperBodyBob)){
+  if(torsoWeight&&(pose.leanX||pose.leanZ||pose.twist||pose.upperBodyBob||pose.shiftZ)){
     const pivot=new Vector3(0,rig.hip,0);
     u.upperBodyRig.quaternion.setFromEuler(new Euler((pose.leanX||0)*torsoWeight,(pose.twist||0)*torsoWeight,(pose.leanZ||0)*torsoWeight));
     u.upperBodyRig.position.copy(pivot).sub(pivot.clone().applyQuaternion(u.upperBodyRig.quaternion));
     u.upperBodyRig.position.y+=(pose.upperBodyBob||0)*torsoWeight;
+    u.upperBodyRig.position.z+=(pose.shiftZ||0)*torsoWeight;
   }
   if(pose.face)u.faceRig.apply(pose.head,pose.face,weight);
   if(pose.shoulderBounce){
@@ -292,12 +294,18 @@ export function applyAvatarAction(avatar,pose,fade,rig,{seated=false,externalAir
       arm.clavicle.visible=true;
     }
     const wrist=new Vector3(p[0],p[1],p[2]);
+    let orientation=palmOrientation(p);
+    if(pose.fixedHands?.[i]){
+      const inverse=u.upperBodyRig.quaternion.clone().invert();
+      wrist.sub(u.body.position).sub(u.upperBodyRig.position).applyQuaternion(inverse);
+      orientation.premultiply(inverse);
+    }
     if(seated)wrist.z+=pose.seatedHandDepth??0;
     const pole=pose.elbowPoles?.[i]??[sign,-.55,-.13];
     const [upper,elbow,lower]=solveTwoBone(start,wrist,new Vector3(...pole),UPPER_ARM,FOREARM);
     arm.shoulder.quaternion.slerp(upper,handWeight);
     arm.elbow.quaternion.slerp(elbow,handWeight);
-    arm.wrist.quaternion.slerp(lower.clone().invert().multiply(palmOrientation(p)),handWeight);
+    arm.wrist.quaternion.slerp(lower.clone().invert().multiply(orientation),handWeight);
     const fingerPose=pose.fingerPoses?.[i];
     for(const [finger,{base,tip,restAngle}] of arm.fingers.entries()){
       // Index is the first digit beside the thumb on both mirrored hands.
@@ -305,7 +313,10 @@ export function applyAvatarAction(avatar,pose,fade,rig,{seated=false,externalAir
       const curl=grip*handWeight*(1+.07*finger);
       base.rotation.x=-curl*.82;
       tip.rotation.x=-curl*1.10;
-      if(fingerPose)base.rotation.z=(restAngle??0)+(fingerPose.spread?.[finger]??0)*handWeight;
+      if(fingerPose){
+        base.rotation.z=(restAngle??0)+(fingerPose.spread?.[finger]??0)*handWeight;
+        base.position.z=(fingerPose.depth??0)*handWeight;
+      }
     }
   }
 }

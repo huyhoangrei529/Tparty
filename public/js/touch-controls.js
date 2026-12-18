@@ -9,7 +9,8 @@ export function mountMobileControls(root,world,{isAvailable,isBlocked,readState,
     const element=document.createElement('div');
     element.className=name;parent.append(element);return element;
   }
-  const left=group(root,'touch-left');
+  const left=group(root,'touch-left'),right=group(root,'touch-right');
+  right.hidden=true;
   const equipment=group(left,'touch-equipment'),context=group(left,'touch-context');
   const movement=group(left,'touch-movement'),zoom=group(movement,'touch-zoom');
   const stick=group(movement,'touch-stick');
@@ -34,22 +35,29 @@ export function mountMobileControls(root,world,{isAvailable,isBlocked,readState,
   let active=false,refreshFrame=0,inputMode=null,lastTouch=-Infinity;
   const isPlaying=()=>active&&isAvailable()&&!isBlocked()&&!document.activeElement?.closest(textEntry)&&!document.hidden;
   const coarse=matchMedia('(any-pointer: coarse)'),fine=matchMedia('(any-pointer: fine)');
+  const primaryTouch=matchMedia('(pointer: coarse)');
   const prefersTouch=()=>navigator.maxTouchPoints>0||coarse.matches;
 
   function bindTouchTap(element,activate){
     let ignoreClickUntil=0;
     element.addEventListener('pointerdown',event=>{
       if(event.pointerType!=='touch'||!isPlaying()||element.disabled||element.hasAttribute('data-touch-press'))return;
-      event.preventDefault();ignoreClickUntil=performance.now()+750;
+      event.preventDefault();event.stopPropagation();ignoreClickUntil=performance.now()+750;
       world.sceneTouch.share();
-      taps.set(event.pointerId,element);element.setAttribute('data-touch-press','');
+      taps.set(event.pointerId,{element,x:event.clientX,y:event.clientY,label:element.title,key:element.dataset.contextKey});element.setAttribute('data-touch-press','');
       element.setPointerCapture(event.pointerId);
     });
+    element.addEventListener('pointermove',event=>{
+      const start=taps.get(event.pointerId);
+      if(start?.element===element&&Math.hypot(event.clientX-start.x,event.clientY-start.y)>12)start.dragged=true;
+    });
     const finish=(event,tap)=>{
-      if(taps.get(event.pointerId)!==element)return;
+      const start=taps.get(event.pointerId);
+      if(start?.element!==element)return;
       taps.delete(event.pointerId);element.removeAttribute('data-touch-press');
       ignoreClickUntil=performance.now()+750;
-      if(!tap||!isPlaying()||element.disabled)return;
+      if(!tap||start.dragged||!isPlaying()||element.disabled||element.hidden||element.closest('[hidden]')||start.label!==element.title||
+        start.key!==element.dataset.contextKey||Math.hypot(event.clientX-start.x,event.clientY-start.y)>12)return;
       const r=element.getBoundingClientRect();
       if(event.clientX>=r.left&&event.clientX<=r.right&&event.clientY>=r.top&&event.clientY<=r.bottom)activate();
     };
@@ -74,8 +82,12 @@ export function mountMobileControls(root,world,{isAvailable,isBlocked,readState,
   }
   const ctxQ=button(context,'exit','Q · Đứng dậy hoặc rời tương tác','Q');
   const pray=button(context,'prostration','Quỳ lạy Phật','Quỳ lạy Phật');
+  const standingPrayer=button(context,'prayer','Cầu nguyện, lạy nhẹ','Cầu nguyện, lạy nhẹ');
+  const patriarch=button(context,'patriarch','Bái Tổ Sư','Bái Tổ Sư');
   pray.hidden=true;
   pray.setAttribute('data-context-label','');
+  standingPrayer.setAttribute('data-context-label','');
+  patriarch.setAttribute('data-context-label','');
   const ctxE=button(context,'interact','E · Tương tác','E');
   button(zoom,'zoomIn','Phóng to camera');
   button(zoom,'zoomOut','Thu nhỏ camera');
@@ -87,7 +99,7 @@ export function mountMobileControls(root,world,{isAvailable,isBlocked,readState,
 
   function cancel(){
     const pressed=[...taps.entries()];taps.clear();
-    for(const [id,element] of pressed){
+    for(const [id,{element}] of pressed){
       element.removeAttribute('data-touch-press');
       if(element.hasPointerCapture(id))element.releasePointerCapture(id);
     }
@@ -122,10 +134,13 @@ export function mountMobileControls(root,world,{isAvailable,isBlocked,readState,
     }
     element.toggleAttribute('data-contextual',Boolean(state));
     element.disabled=Boolean(state?.disabled);
+    const contextKey=state?.key??'';
+    if(element.dataset.contextKey!==contextKey)element.dataset.contextKey=contextKey;
   }
 
   const docks=[...document.querySelectorAll('.cinema-bottom-bar,#plazaControls,#app .bottom-links,#restoreFunctions')];
   const roomHeader=document.querySelector('.cinema-top');
+  const functionRail=document.getElementById('functionRail');
   const seatStatus=document.querySelector('.cinema-bottom'),chat=document.getElementById('floatingChatMessages');
   const caption=document.getElementById('mediaCaption');
   function visible(element){
@@ -134,11 +149,15 @@ export function mountMobileControls(root,world,{isAvailable,isBlocked,readState,
   function fit(){
     if(!active)return;
     const bottomEdges=docks.filter(visible).map(element=>innerHeight-element.getBoundingClientRect().top);
-    const bottom=Math.max(0,...bottomEdges);
+    const viewport=window.visualViewport;
+    const obscured=viewport?innerHeight-viewport.height-viewport.offsetTop:0;
+    const bottom=Math.max(0,obscured,...bottomEdges);
     root.style.setProperty('--touch-dock-bottom',Math.ceil(bottom)+'px');
+    const railClearance=world.mode==='cinema'&&visible(functionRail)?innerWidth-functionRail.getBoundingClientRect().left+8:0;
+    root.style.setProperty('--touch-rail-clearance',Math.ceil(railClearance)+'px');
     if(visible(roomHeader))seatStatus.style.setProperty('--touch-seat-top',Math.ceil(roomHeader.getBoundingClientRect().bottom+7)+'px');
     if(!root.hidden){
-      const controlTop=left.getBoundingClientRect().top;
+      const controlTop=Math.min(left.getBoundingClientRect().top,right.hidden?Infinity:right.getBoundingClientRect().top);
       const aboveControls=Math.ceil(innerHeight-controlTop+7)+'px';
       chat.style.setProperty('--touch-overlay-bottom',aboveControls);
       caption.style.setProperty('--touch-overlay-bottom',aboveControls);
@@ -151,11 +170,22 @@ export function mountMobileControls(root,world,{isAvailable,isBlocked,readState,
       if(active)cancel();
       return;
     }
+    const cinema=world.mode==='cinema';
+    if((context.parentNode===right)!==cinema){
+      if(cinema)right.append(context,equipment);
+      else left.prepend(equipment,context);
+      right.hidden=!cinema;
+      root.classList.toggle('cinema-touch-controls',cinema);
+    }
     if(root.hidden){root.hidden=false;fit();}
     const state=readState(contextAction);
+    if(cinema)right.toggleAttribute('data-active-exit',!!state.exit);
     labelContext(ctxE,'E','Tương tác',state.interact,state.hideInactive);
     labelContext(ctxQ,'Q','Đứng dậy hoặc rời tương tác',state.exit,state.hideInactive);
     pray.hidden=!state.prostration;
+    standingPrayer.hidden=!state.prayer;patriarch.hidden=!primaryTouch.matches||!state.patriarch;
+    if(state.prayer&&standingPrayer.textContent!==state.prayer){standingPrayer.textContent=state.prayer;standingPrayer.setAttribute('aria-label',state.prayer);}
+    if(!pray.hidden){const label=typeof state.prostration==='string'?state.prostration:'Quỳ lạy Phật';if(pray.textContent!==label)pray.textContent=label;pray.setAttribute('aria-label',label);}
     stick.toggleAttribute('data-fast',Boolean(world.touchStick?.fast&&world.canTouchSprint()&&!world.sprintSuppressed));
   }
 
@@ -192,11 +222,14 @@ export function mountMobileControls(root,world,{isAvailable,isBlocked,readState,
   document.addEventListener('focusout',queueRefresh);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();queueRefresh();});
   window.addEventListener('blur',cancel);
-  window.addEventListener('resize',()=>{fit();queueRefresh();});
+  const onViewportChange=()=>{fit();queueRefresh();};
+  window.addEventListener('resize',onViewportChange);
+  window.visualViewport?.addEventListener('resize',onViewportChange);
+  window.visualViewport?.addEventListener('scroll',onViewportChange);
   matchMedia('(orientation: portrait)').addEventListener('change',()=>{cancel();fit();queueRefresh();});
   coarse.addEventListener('change',()=>{if(!inputMode)setActive(prefersTouch());});
   const sizes=new ResizeObserver(fit);
-  for(const element of [...docks,roomHeader,left])sizes.observe(element);
+  for(const element of [...docks,roomHeader,functionRail,left,right])sizes.observe(element);
   const display=new MutationObserver(()=>{
     if(root.closest('.functions-hidden'))cancel();
     fit();queueRefresh();

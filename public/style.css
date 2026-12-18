@@ -42,7 +42,7 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden}#app{position:f
 .cinema-bottom-bar{position:absolute;z-index:14;left:18px;right:18px;bottom:14px;display:grid;grid-template-columns:max-content minmax(260px,1.55fr) max-content;gap:10px;align-items:center;pointer-events:auto}
 .cinema-camera-controls,.cinema-volume{min-width:0;display:flex;align-items:center;gap:5px;padding:5px;background:rgba(8,21,35,.88);border:1px solid #8bb4cf38;border-radius:14px;backdrop-filter:blur(12px);box-shadow:0 8px 28px #0004}.inline-chat{min-width:0;display:flex;align-items:center;gap:3px;padding:3px;background:rgba(8,21,35,.88);border:1px solid #8bb4cf38;border-radius:10px;backdrop-filter:blur(12px);box-shadow:0 8px 28px #0004}
 .chat-image-button{position:relative;display:grid;place-items:center;flex:0 0 25px;width:25px;height:25px;border:1px solid #29384c;border-radius:7px;background:#111e30;color:#eaf3ff;cursor:pointer}.inline-chat input[type=file]{position:absolute;inset:0;width:100%;height:100%;min-width:0;flex:none;padding:0;border:0;opacity:0;cursor:pointer}
-.cinema-camera-controls{overflow-x:auto;scrollbar-width:none}.cinema-camera-controls::-webkit-scrollbar{display:none}.cinema-camera-controls button { flex: 0 0 30px; width: 30px; height: 30px; min-width: 30px; padding: 0; display: flex; align-items: center; justify-content: center; }.cinema-camera-controls button svg { width: 17px; height: 17px; }.inline-chat input{min-width:0;flex:1;background:#0d1b2c;border:1px solid #263b51;border-radius:7px;padding:6px;color:#eef8ff;font-size:16px}x-width:100%;height:36px}.cinema-volume button{padding:6px;border:0;background:transparent}.cinema-volume input{width:min(100px,45%);accent-color:#d8ec91}.cinema-volume span{min-width:29px;font-size:10px;color:#d6e1ab;text-align:right}
+.cinema-camera-controls{overflow-x:auto;scrollbar-width:none}.cinema-camera-controls::-webkit-scrollbar{display:none}.cinema-camera-controls button { flex: 0 0 30px; width: 30px; height: 30px; min-width: 30px; padding: 0; display: flex; align-items: center; justify-content: center; }.cinema-camera-controls button svg { width: 17px; height: 17px; }.inline-chat input{min-width:0;flex:1;background:#0d1b2c;border:1px solid #263b51;border-radius:7px;padding:6px;color:#eef8ff;font-size:10px}x-width:100%;height:36px}.cinema-volume button{padding:6px;border:0;background:transparent}.cinema-volume input{width:min(100px,45%);accent-color:#d8ec91}.cinema-volume span{min-width:29px;font-size:10px;color:#d6e1ab;text-align:right}
 .cinema-bottom{position:absolute;z-index:12;left:24px;bottom:76px;margin:0;padding:8px 12px;background:#081526bb;border:1px solid #ffffff20;border-radius:10px;max-width:none}
 .chat-box{position:absolute;z-index:22!important;left:22px;right:auto;top:110px;bottom:82px;width:min(390px,calc(100vw - 44px));background:rgba(9,24,39,.82);border:1px solid #9ab6cb55;border-radius:22px;backdrop-filter:blur(15px);box-shadow:0 18px 60px #0008;overflow:hidden}
 .chat-head{display:flex;justify-content:space-between;align-items:center;padding:16px 18px 10px;border:0;letter-spacing:0}.chat-head small{display:block;color:#9eaa7f;font-size:8px;letter-spacing:1.8px;margin-bottom:6px}.chat-head b{display:block;font-size:17px}.chat-head button{float:none;padding:0;width:34px;height:34px;font-size:20px}
@@ -1159,7 +1159,7 @@ body:not(.touch-input) #plazaTouchCamera { display: none; }
   font-size: var(--toolbar-panel-button-size);
 }
 .toolbar-panel :is(input:not([type="checkbox"]),select,textarea),.toolbar-panel #chatForm input {
-  font-size: 16px; line-height: 1.4;
+  font-size: var(--toolbar-panel-input-size); line-height: 1.4;
 }
 .toolbar-panel :is(.queue-card-actions button,.queue-trash,.poll-answer,.owner-actions button,.owner-seek button,
   .owner-members button,.cinema-effect-buttons button,.homepage-bar button,.homepage-heading button,
@@ -1321,10 +1321,12 @@ body:not(.touch-input) #plazaTouchCamera { display: none; }
   padding: clamp(14px,4vw,25px); margin: auto; border: 1px solid #a8845077; border-radius: 17px;
   background: rgb(var(--temple-ui-rgb) / .961); color: var(--temple-ink); box-shadow: 0 16px 90px #0e0909ac;
   font-size: var(--toolbar-panel-body-size);
+  --button-hover-border: var(--temple-accent);
+  --button-hover-bg: color-mix(in srgb, rgb(var(--temple-ui-rgb)) 90%, white 10%);
 }
 .temple-panel-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 13px; }
 .temple-panel-top h2 { margin: 0; color: #ffe2a4; font-size: var(--toolbar-panel-title-size); }
-.temple-panel-top button { min-width: 34px; padding: 3px 9px; font-size: 1.15rem; }
+.temple-panel-top button { position: relative; width: 34px; min-width: 34px; height: 34px; min-height: 34px; padding: 0; font-size: 1.15rem; flex-shrink: 0; }
 .temple-flow { display: grid; justify-items: start; gap: 11px; width: 100%; }
 .temple-flow p { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
 .temple-flow :is(textarea,input:not([type=checkbox])) {
@@ -1377,7 +1379,7 @@ body:not(.touch-input) #plazaTouchCamera { display: none; }
 #templeToolbar {
   position: fixed; z-index: 17; left: calc(4px + env(safe-area-inset-left));
   bottom: calc(4px + env(safe-area-inset-bottom)); display: grid;
-  grid-template-columns: repeat(10,50px); gap: 2px;
+  grid-template-columns: repeat(11,50px); gap: 2px;
   max-width: calc(100% - 8px - env(safe-area-inset-left) - env(safe-area-inset-right));
   overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
   scrollbar-width: thin; scrollbar-color: #a58452 transparent; touch-action: pan-x;
@@ -1451,8 +1453,8 @@ body:has(#app.temple-mode) #actionMenu { left: calc(7px + env(safe-area-inset-le
 .temple-setting-row :is(select,input[type="file"]) { padding: 8px; background: rgb(var(--temple-ui-rgb)); border: 1px solid var(--temple-line); border-radius: 7px; color: var(--temple-ink); font: inherit; }
 .temple-setting-row input { accent-color: var(--temple-accent); }
 .temple-settings > button { text-align: left; --button-hover-border: var(--temple-accent); --button-hover-bg: color-mix(in srgb, rgb(var(--temple-ui-rgb)) 90%, white 10%); }
-#templeModal[data-view="shop"] .temple-panel { scroll-padding-top: 75px; }
-#templeModal[data-view="shop"] .temple-panel-top {
+#templeModal:is([data-view="shop"],[data-view="wardrobe"]) .temple-panel { scroll-padding-top: 75px; }
+#templeModal:is([data-view="shop"],[data-view="wardrobe"]) .temple-panel-top {
   position: sticky; top: 0; z-index: 4; min-height: 35px;
   background: rgb(var(--temple-ui-rgb) / .961);
 }
@@ -1464,6 +1466,7 @@ body:has(#app.temple-mode) #actionMenu { left: calc(7px + env(safe-area-inset-le
 .temple-shop-tab { min-height: 34px; padding: 4px; background: rgb(var(--temple-ui-rgb) / .70);
   border-color: var(--temple-line); color: var(--temple-ink); font-size: var(--toolbar-panel-button-size); }
 .temple-shop-tab[aria-pressed="true"] { color: var(--temple-accent); border-color: var(--temple-accent); }
+.temple-shop-tab[hidden] { display: none; }
 .temple-shop-feature-slot { display: grid; gap: 7px; }
 .temple-shop-feature { display: grid; grid-template-columns: minmax(90px,30%) 1fr; align-items: center; gap: 12px; padding: 8px; border: 1px solid var(--temple-line); border-radius: 10px; }
 .temple-shop-description { display: grid; gap: 6px; justify-items: start; padding: 4px 0; }
@@ -1472,7 +1475,7 @@ body:has(#app.temple-mode) #actionMenu { left: calc(7px + env(safe-area-inset-le
 .temple-shop-cards { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; }
 .temple-shop-card { position: relative; min-width: 0; display: grid; grid-template-rows: auto auto 1fr; justify-items: center; gap: 4px; padding: 4px;
   background: rgb(var(--temple-ui-rgb)); border: 1px solid var(--temple-line); border-radius: 8px; font-size: var(--toolbar-panel-button-size); color: var(--temple-ink); }
-.temple-shop-card[aria-pressed="true"] { border-color: var(--temple-accent); color: var(--temple-accent); background: var(--button-hover-bg); }
+.temple-shop-card[aria-pressed="true"], #templeModal[data-view="account"] .temple-account-sheet .temple-button:not(:disabled):hover { border-color: var(--temple-accent); color: var(--temple-accent); background: var(--button-hover-bg); }
 .temple-shop-card small { font-size: var(--toolbar-panel-secondary-size); align-self: end; }
 .temple-shop-card strong { overflow-wrap: anywhere; }
 .temple-shop-quantity { position: absolute; inset: 7px 7px auto auto; padding: 2px 4px; border-radius: 7px;
@@ -1500,7 +1503,7 @@ body:has(#app.temple-mode) #actionMenu { left: calc(7px + env(safe-area-inset-le
 #missionBalance { display: flex; flex-wrap: wrap; gap: 5px; }
 .mission-xp-effect { position: fixed; z-index: 12; right: 12px; top: 78px; color: #ffe4a5; background: #1f1a13ed; border: 1px solid #a17c45; padding: 4px 9px; border-radius: 999px; font-size: 11px; pointer-events: none; }
 @media (max-width: 620px) {
-  #templeToolbar { grid-template-columns: repeat(10,46px); }
+  #templeToolbar { grid-template-columns: repeat(11,46px); }
   #templeToolbar button { min-height: 44px; }
   body:has(#app.temple-mode) #actionMenu,#app.temple-mode #cameraHelpPanel { bottom: calc(56px + env(safe-area-inset-bottom)); }
   #app.temple-mode #cameraHelpPanel { width: min(420px,calc(100vw - 24px)); }
@@ -1517,6 +1520,7 @@ body:has(#app.temple-mode) #actionMenu { left: calc(7px + env(safe-area-inset-le
   position: fixed; z-index: 17; left: 50%; bottom: max(112px,calc(env(safe-area-inset-bottom) + 90px));
   transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px);
   text-align: center; color: #fff0d3; font-size: var(--toolbar-panel-body-size);
+  display: grid; gap: 5px;
 }
 .temple-fishing button {
   border: 1px solid #d9af6a; border-radius: 999px; min-height: 38px; padding: 5px 14px;
@@ -1525,6 +1529,12 @@ body:has(#app.temple-mode) #actionMenu { left: calc(7px + env(safe-area-inset-le
 }
 .temple-fishing button.bite { background: #ff9384; border-color: #ffb59d; }
 .temple-fishing button:disabled { opacity: .6; }
+body:has(#templeFishStart:not([hidden])) #toast {
+  top: max(76px,calc(env(safe-area-inset-top) + 64px));
+  bottom: auto;
+  background: #241c17f5;
+  border-color: #a88450b0;
+}
 #templeFishRound { width: min(410px,calc(100vw - 32px)); padding: 10px 14px; background: #241c17f5; border: 1px solid #a88450b0; border-radius: 16px; }
 #templeFishStatus { margin: 0 0 7px; }
 .temple-fish-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
@@ -1608,3 +1618,35 @@ body:has(#app.temple-mode) #actionMenu { left: calc(7px + env(safe-area-inset-le
 .mission-wallet, .mission-reward-list { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-block: 6px; }
 .mission-reward, .mission-card .temple-money { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; font-size: 9px; }
 .mission-reward img, .mission-reward svg { width: 10px; height: 10px; object-fit: contain; flex: none; }
+#templePortrait, #templeVisitors { display:grid;place-items:center;border-radius:50%;width:32px;height:32px;background:#e6bb64;color:#3e2b13;font-weight:750;border:1px solid #f5d897; }
+#templeVisitors { cursor:pointer;font-size:11px; }
+#templeModal:is([data-view="account"],[data-view="share"]) .temple-panel { width:min(420px,calc(100vw - 28px));background:rgb(36 32 27 / .70);color:#d0dfe8;border-color:#b9955d65;backdrop-filter:blur(10px); }
+#templeModal:is([data-view="account"],[data-view="share"]) .temple-panel-top h2 { color:#eef3e7; }
+.temple-account-sheet,.temple-share-sheet { display:grid;gap:12px; }
+.temple-account-profile { display:flex;align-items:center;gap:12px;border:1px solid #b9955d65;border-radius:15px;padding:12px; }
+.temple-account-profile div { display:grid;gap:4px; }
+.temple-account-portrait { display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#d4ae62;color:#453318;font-size:22px;font-weight:700; }
+.temple-account-sheet input,.temple-share-sheet input { min-width:0;width:100%;padding:10px;border-radius:12px;border:1px solid #b9955d65;background:rgb(36 32 27 / .70);color:#d0dfe8; }
+.temple-share-sheet { text-align:center; }
+#templeModal:is([data-view="account"],[data-view="share"]) .temple-caption { color:#bed0a0; }
+
+#templeHud #templeVisitors { pointer-events: auto; cursor: pointer; }
+
+.temple-account-portrait { flex:none; overflow:hidden; }
+.temple-account-portrait img { width:100%;height:100%;object-fit:cover; }
+
+#templeModal:is([data-view="account"],[data-view="share"]) .temple-flow { display:block; }
+#templeModal:is([data-view="account"],[data-view="share"]) .temple-panel-top { justify-content:space-between; }
+#templeModal:is([data-view="account"],[data-view="share"]) .temple-panel-top button { color:#eef3e7;background:#24201b;border-color:#b9955d65;border-radius:50%;width:34px;height:34px;padding:0;display:flex;align-items:center;justify-content:center;font-size:22px;line-height:1;flex-shrink:0; }
+#templeModal:is([data-view="account"],[data-view="share"]) .temple-panel :is(.temple-account-sheet,.temple-share-sheet) input { background:rgb(36 32 27 / .70);color:#d0dfe8;border:1px solid #b9955d65; }
+#templeModal:is([data-view="account"],[data-view="share"]) .temple-button:not(.primary) { background:rgb(36 32 27 / .70);color:#d0dfe8;border-color:#b9955d65; }
+#templeModal:is([data-view="account"],[data-view="share"]) .temple-button { border-radius:14px;min-height:38px;font-size:14px; }
+#templeModal[data-view="account"] .temple-panel-top h2 { text-align:center;flex:1; }
+.temple-account-sheet .temple-buttons { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center; }
+.temple-account-profile { width:100%;box-sizing:border-box; }
+.temple-account-profile strong { font-size:16px; }
+.temple-account-profile small { font-size:13px; }
+.temple-share-sheet input { text-align:center; }
+
+#templeModal[data-view="account"] .temple-account-sheet { width:100%;min-width:0;justify-self:stretch; }
+body:has(#app.temple-mode) #templeModal:is([data-view="account"],[data-view="share"]) .temple-panel-top button { background:#24201b;border-color:#b9955d65;color:#eef3e7; }

@@ -29,16 +29,27 @@ export function planTapRoute(start,goal,blocked,bounds,blocksTransition){
     return !blocksTransition?.(a,b);
   };
   if(clear(start,goal))return [goal];
-  const route=findWalkPath(start,goal,blocked,bounds);
-  if(!route?.length)return null;
-  const points=[];
-  for(let index=0,from=start;index<route.length;){
-    let next=Math.min(index+11,route.length-1);
-    while(next>index&&!clear(from,route[next]))next--;
-    if(!clear(from,route[next]))return null;
-    from=route[next];points.push(from);index=next+1;
+  function compact(route){
+    if(!route?.length)return null;
+    const points=[];
+    for(let index=0,from=start;index<route.length;){
+      let next=Math.min(index+11,route.length-1);
+      while(next>index&&!clear(from,route[next]))next--;
+      if(!clear(from,route[next]))return null;
+      from=route[next];points.push(from);index=next+1;
+    }
+    return points;
   }
-  return points;
+  const path=compact(findWalkPath(start,goal,blocked,bounds));
+  if(path||!bounds.refineStep)return path;
+  // Near a movable obstacle, the coarse grid can miss a walkable gap between points.
+  const margin=Math.min(10,3.3+Math.hypot(goal.x-start.x,goal.z-start.z)*.22);
+  const local={step:bounds.refineStep,maxNodes:12_000,
+    minX:Math.max(bounds.minX,Math.min(start.x,goal.x)-margin),
+    maxX:Math.min(bounds.maxX,Math.max(start.x,goal.x)+margin),
+    minZ:Math.max(bounds.minZ,Math.min(start.z,goal.z)-margin),
+    maxZ:Math.min(bounds.maxZ,Math.max(start.z,goal.z)+margin)};
+  return compact(findWalkPath(start,goal,blocked,local));
 }
 
 export function createSceneTouch({allowed,move,look,zoom,tap}){
@@ -70,6 +81,7 @@ export function createSceneTouch({allowed,move,look,zoom,tap}){
   }
   return {
     share,clear,updateStick,finishStick,
+    isLooking:()=>pointers.size===1&&[...pointers.values()].some(pointer=>pointer.look&&pointer.dragging),
     startStick(event,{left,top,width,height}){
       if(stick||!allowed())return false;
       const {pointerId:id,currentTarget:target}=event;
@@ -80,7 +92,7 @@ export function createSceneTouch({allowed,move,look,zoom,tap}){
       return true;
     },
     start(event,shared){
-      if(!allowed()||event.dismissedGameplayPanel)return;
+      if(!allowed()||event.dismissedGameplayPanel||pointers.has(event.pointerId))return;
       if(pointers.size>=2){share();return;}
       const {pointerId,clientX:x,clientY:y,target}=event;
       const pointer={x,y,startX:x,startY:y,look:x>=innerWidth/2,target,shared:shared||Boolean(stick)||pointers.size>0,

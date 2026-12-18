@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {createBuddhaPalette,createMainBuddha,createSecondaryBuddha} from './buddha-model.js?v=20261207-04';
 import {MEDITATION_FLOOR,MEDITATION_TIERS,MEDITATION_SECONDARY_ALTAR} from './meditation-layout.js?v=20261207-04';
+import {ALTAR_ORNAMENTS} from './meditation-altar-ornaments.js';
 
 const lathe=(points,sides=24)=>new THREE.LatheGeometry(points.map(([x,y])=>new THREE.Vector2(x,y)),sides);
 const material=(color,roughness=.7,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
@@ -110,31 +111,31 @@ function addSecondaryAltars(parent,box,centerZ,wood,vermilion,trim,bronze,vase,p
       group.add(box(front+.007,bottom+.072,z,.024,.030,tier.width-.10,trim));
       bottom=top;
     }
-    const lowerY=MEDITATION_FLOOR+tiers[0].top,displayX=-51.92;
-    const tips=incense(group,displayX,lowerY,z,bronze,.52);
+    const lowerY=MEDITATION_FLOOR+tiers[0].top,{displayX,incenseScale,candleZ,flowerZ}=ALTAR_ORNAMENTS.secondary;
+    const tips=incense(group,displayX,lowerY,z,bronze,incenseScale);
     for(const side of [-1,1]){
-      candle(displayX,lowerY,z+side*.94,.093,.20,false,group);
+      candle(displayX,lowerY,z+side*candleZ,.093,.20,false,group);
       const flowers=vase.clone(true);
       flowers.name='Chậu sen nhỏ';flowers.scale.setScalar(.43);
-      flowers.position.set(displayX,lowerY,z+side*1.91);flowers.rotation.y=side*.18;group.add(flowers);
+      flowers.position.set(displayX,lowerY,z+side*flowerZ);flowers.rotation.y=side*.18;group.add(flowers);
     }
     const statue=createSecondaryBuddha(lotus?'lotus':'staff',palette);
     statue.position.set(tiers[1].x,bottom,z);statue.rotation.y=Math.PI/2;statue.scale.setScalar(lotus?1.04:.99);
     group.add(statue);
-    return {points:tips,count:3,scale:.58};
+    return {group,points:tips,count:3,scale:.58};
   });
 }
 
-export function addMeditationAltar(parent,box,centerZ,rear,wood,vermilion,trim){
+export function addMeditationAltar(parent,box,centerZ,rear,wood,vermilion,trim,{main:mainLayout,secondary:secondaryLayout,temple=false}={}){
   const group=new THREE.Group();group.name='Bàn thờ Phật ba cấp';parent.add(group);
   const bronze=material('#8b5a2b',.53,.56),glaze=material('#32655d',.44,.10);
   let bottom=MEDITATION_FLOOR;
   for(const [i,tier] of MEDITATION_TIERS.entries()){
     const top=MEDITATION_FLOOR+tier.top,thickness=top-bottom;
     const face=box(tier.x,bottom+thickness/2,centerZ,tier.depth,thickness,tier.width,i===1?vermilion:wood,true);
-    face.name=['Hạ cấp','Trung cấp','Thượng cấp'][i];
-    box(tier.x+tier.depth/2+.014,top-.069,centerZ,.04,.065,tier.width-.10,trim);
-    box(tier.x+tier.depth/2+.011,bottom+.065,centerZ,.028,.033,tier.width-.14,trim);
+    face.name=['Hạ cấp','Trung cấp','Thượng cấp'][i];group.add(face);
+    group.add(box(tier.x+tier.depth/2+.014,top-.069,centerZ,.04,.065,tier.width-.10,trim));
+    group.add(box(tier.x+tier.depth/2+.011,bottom+.065,centerZ,.028,.033,tier.width-.14,trim));
     bottom=top;
   }
   const [low,middle,upper]=MEDITATION_TIERS;
@@ -142,13 +143,13 @@ export function addMeditationAltar(parent,box,centerZ,rear,wood,vermilion,trim){
   const palette=createBuddhaPalette(),main=createMainBuddha(false,palette),small=createMainBuddha(true,palette);
   main.position.set(upper.x,upperY-.0148,centerZ);main.rotation.y=Math.PI/2;main.scale.setScalar(1.48);group.add(main);
   const silhouette=box(upper.x,upperY+2.70,centerZ,2.94,5.42,3.57,new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}),true);
-  silhouette.name='Va chạm đơn giản của tượng';silhouette.visible=false;
+  silhouette.name='Va chạm đơn giản của tượng';silhouette.visible=false;group.add(silhouette);
   const nimbus=mesh(group,new THREE.TorusGeometry(2.42,.030,8,88),trim,rear+.59,upperY+3.00,centerZ);
   nimbus.rotation.y=Math.PI/2;
   const vase=createVase(glaze,bronze);
   for(const side of [-1,1]){
     const model=side===-1?small:small.clone(true);
-    model.name='Tượng Phật nhỏ';model.position.set(-50.70,midY-.0064,centerZ+3.21*side);
+    model.name='Tượng Phật nhỏ';model.position.set(ALTAR_ORNAMENTS.main.middleStatueX,midY-.0064,centerZ+ALTAR_ORNAMENTS.main.middleStatueZ*side);
     model.rotation.y=Math.PI/2;model.scale.setScalar(.64);group.add(model);
     const flowers=side===-1?vase:vase.clone(true);
     flowers.position.set(-50.73,midY,centerZ+7.10*side);flowers.rotation.y=side*.22;group.add(flowers);
@@ -158,39 +159,63 @@ export function addMeditationAltar(parent,box,centerZ,rear,wood,vermilion,trim){
   const holder=lathe([[0,0],[1,0],[1,.20],[.72,.27],[.61,.48],[.81,.61],[.78,.71],[0,.71]],20);
   const wickGeo=new THREE.CylinderGeometry(.013,.012,1,6);
   const smallWax=new THREE.CylinderGeometry(.093*.96,.093,.20,20);
-  const candle=(x,y,z,r,h,big,parent=group)=>{
-    const base=mesh(parent,holder,bronze,x,y,z);base.scale.set(r*1.65,big?.36:.092,r*1.65);
+  const replacementModels=new Map();
+  const candle=(x,y,z,r,h,big,parent=group,replacement)=>{
+    const model=new THREE.Group();parent.add(model);
+    if(replacement!=null){model.name=`temple-permanent-middle-candle-${replacement}`;replacementModels.set(replacement,model);}
+    const base=mesh(model,holder,bronze,x,y,z);base.scale.set(r*1.65,big?.36:.092,r*1.65);
     base.name=big?'Chân nến lớn':'Chân nến nhỏ';
     const bottom=y+.71*base.scale.y;
-    mesh(parent,big?new THREE.CylinderGeometry(r*.96,r,h,20):smallWax,big?redWax:wax,x,bottom+h/2,z);
-    mesh(parent,wickGeo,wick,x,bottom+h+.022,z).scale.y=.05;
-    flames.push({x,y:bottom+h+.047,z,size:big?1.38:.72});
+    mesh(model,big?new THREE.CylinderGeometry(r*.96,r,h,20):smallWax,big?redWax:wax,x,bottom+h/2,z);
+    mesh(model,wickGeo,wick,x,bottom+h+.022,z).scale.y=.05;
+    flames.push({parent,x,y:bottom+h+.047,z,size:big?1.38:.72,replacement});
   };
+  const altar=ALTAR_ORNAMENTS.main;
   for(const side of [-1,1]){
-    candle(-50.69,midY,centerZ+side*5.41,.177,.99,true);
-    for(let i=0;i<7;i++){
-      candle(-49.39,lowY,centerZ+side*(1.16+i*1.18),.093,.20,false);
+    candle(altar.middleCandleX,midY,centerZ+side*altar.middleCandleZ,.177,.99,true,group,temple?(side===1?0:1):undefined);
+    for(let i=temple?1:0;i<7;i++){
+      candle(altar.lowerCandleX,lowY,centerZ+side*(altar.lowerCandleZ+i*1.18),.093,.20,false);
     }
   }
-  const wickTips=incense(group,-49.48,lowY,centerZ,bronze);
+  const wickTips=incense(group,altar.incenseX,lowY,centerZ,bronze,altar.incenseScale);
   const secondary=addSecondaryAltars(parent,box,centerZ,wood,vermilion,trim,bronze,vase,palette,candle);
   const fire=lathe([[0,0],[.032,.027],[.04,.065],[.026,.117],[.010,.155],[0,.185]],10);
-  const outer=batch(group,fire,flameMaterial('#ffab40'),flames),inner=batch(group,fire,flameMaterial('#ffe8a1'),flames);
-  outer.name='Ngọn nến';inner.name='Lõi sáng ngọn nến';
-  const smoke=smokeEffect(group,[{points:wickTips,count:8},...secondary]),dummy=new THREE.Object3D();
+  const effects=[{group,points:wickTips,count:8},...secondary].map(({group:owner,...tips})=>{
+    const lights=flames.filter(f=>f.parent===owner);
+    const outer=batch(owner,fire,flameMaterial('#ffab40'),lights),inner=batch(owner,fire,flameMaterial('#ffe8a1'),lights);
+    outer.name='Ngọn nến';inner.name='Lõi sáng ngọn nến';
+    return {outer,inner,lights,smoke:smokeEffect(owner,[tips])};
+  });
+  const dummy=new THREE.Object3D();
+  function place(owner,layout){
+    if(!layout)return;
+    const {scale,z,sourceZ,pivot,backX}=layout;
+    owner.scale.setScalar(scale);
+    owner.position.set(backX-pivot*scale,MEDITATION_FLOOR*(1-scale),z-sourceZ*scale);
+  }
+  place(group,mainLayout);
+  secondary.forEach(({group:owner},i)=>place(owner,secondaryLayout?.[i]));
   const light=new THREE.PointLight('#ffbd70',12,8,2);light.position.set(-49.20,lowY+1.53,centerZ);group.add(light);
   let updated=-Infinity;
-  return (now,camera)=>{
-    const near=Math.hypot(camera.x+51,camera.z-centerZ)<35;
-    if(now-updated<(near?42:170))return;
+  return (now,camera,replaced)=>{
+    let visibilityChanged=false;
+    for(const [slot,model] of replacementModels){
+      const visible=!replaced?.has(slot);
+      if(model.visible!==visible){model.visible=visible;visibilityChanged=true;}
+    }
+    const near=Math.hypot(camera.x-(mainLayout?mainLayout.backX+4:-51),camera.z-centerZ)<35;
+    if(!visibilityChanged&&now-updated<(near?42:170))return;
     updated=now;const seconds=now/1000;
-    flames.forEach(({x,y,z,size},i)=>{
-      const t=seconds*5+i*1.83,sway=Math.sin(t)*.063;
-      dummy.position.set(x,y,z);dummy.rotation.z=sway;
-      dummy.scale.set(size*(1+.05*Math.sin(t)),size*(1+.068*Math.cos(t*.93)),size);dummy.updateMatrix();outer.setMatrixAt(i,dummy.matrix);
-      dummy.position.y=y+.008;dummy.scale.multiplyScalar(.64);dummy.updateMatrix();inner.setMatrixAt(i,dummy.matrix);
-    });
-    outer.instanceMatrix.needsUpdate=inner.instanceMatrix.needsUpdate=true;
-    smoke(seconds);
+    for(const {outer,inner,lights,smoke} of effects){
+      lights.forEach(({x,y,z,size,replacement},i)=>{
+        const t=seconds*5+i*1.83,sway=Math.sin(t)*.063;
+        const scale=replacement!=null&&replaced?.has(replacement)?0:size;
+        dummy.position.set(x,y,z);dummy.rotation.set(0,0,sway);dummy.scale.set(scale*(1+.05*Math.sin(t)),scale*(1+.068*Math.cos(t*.93)),scale);
+        dummy.updateMatrix();outer.setMatrixAt(i,dummy.matrix);
+        dummy.position.y=y+.008;dummy.scale.multiplyScalar(.64);dummy.updateMatrix();inner.setMatrixAt(i,dummy.matrix);
+      });
+      outer.instanceMatrix.needsUpdate=inner.instanceMatrix.needsUpdate=true;
+      smoke(seconds);
+    }
   };
 }

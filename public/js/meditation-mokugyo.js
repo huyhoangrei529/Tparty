@@ -8,14 +8,14 @@ const up=v(0,1,0);
 const restGrip=v(.53,.395,.42),restDirection=v(-.13,-.16,.98).normalize();
 const malletLength=.465;
 
-function worldPoint(value){return v(station.x-value.z,floor+value.y,station.z+value.x);}
+function worldPoint(value,place=station){return v(place.x-value.z,(place.ground??floor)+value.y,place.z+value.x);}
 
 export function fishHandPose(frame){
   const {lift,hit,reaching,grip}=frame;
   const head=v(.067,.65+.285*(1-hit),.790-.077*(1-hit));
   const axis=v(-.422,.24-.47*hit,.89).normalize();
   const liftGrip=head.clone().addScaledVector(axis,-malletLength);
-  return {gripPoint:worldPoint(restGrip.clone().lerp(liftGrip,lift)),shaft:axis.lerp(restDirection,1-lift).normalize(),reaching,grip};
+  return {gripPoint:worldPoint(restGrip.clone().lerp(liftGrip,lift),frame.station),shaft:axis.lerp(restDirection,1-lift).normalize(),reaching,grip};
 }
 
 function put(parent,geometry,material,x=0,y=0,z=0){
@@ -23,19 +23,19 @@ function put(parent,geometry,material,x=0,y=0,z=0){
 }
 function lathe(points,sides=32){return new THREE.LatheGeometry(points.map(([x,y])=>new THREE.Vector2(x,y)),sides);}
 
-export function addMokugyo(parent,grain){
+export function addMokugyo(parent,grain,place=station){
   const group=new THREE.Group();group.name='Vị trí gõ mõ';parent.add(group);
-  group.position.set(station.x,floor,station.z);group.rotation.y=station.rotation;
+  group.position.set(place.x,place.ground??floor,place.z);group.rotation.y=place.rotation;
   const cloth=new THREE.MeshStandardMaterial({color:'#783842',roughness:.97});
   const gold=new THREE.MeshStandardMaterial({color:'#c69856',roughness:.66});
   const wooden=new THREE.MeshStandardMaterial({color:'#965035',roughness:.69,map:grain});
   const carving=new THREE.MeshStandardMaterial({color:'#be7850',roughness:.78,map:grain});
   const cavity=new THREE.MeshStandardMaterial({color:'#2a1310',roughness:1,side:THREE.DoubleSide});
   const weave=wovenTexture('mat');weave.wrapS=weave.wrapT=THREE.RepeatWrapping;weave.repeat.set(4,3);
-  put(group,new THREE.BoxGeometry(station.matWidth,.028,station.matLength),gold,0,.014);
-  const mat=put(group,new THREE.PlaneGeometry(station.matWidth-.08,station.matLength-.09),
+  put(group,new THREE.BoxGeometry(place.matWidth,.028,place.matLength),gold,0,.014);
+  const mat=put(group,new THREE.PlaneGeometry(place.matWidth-.08,place.matLength-.09),
     new THREE.MeshStandardMaterial({map:weave,roughness:.98}),0,.029);mat.rotation.x=-Math.PI/2;mat.name='Chiếu cói';
-  const top=station.padTop;
+  const top=place.padTop;
   const cushion=lathe([[0,.030],[.38,.03],[.51,.052],[.59,.092],[.595,.132],[.55,.177],[.44,top-.008],[.25,top],[0,top]],60);
   const points=cushion.attributes.position;
   for(let i=0;i<points.count;i++){
@@ -46,7 +46,7 @@ export function addMokugyo(parent,grain){
   cushion.computeVertexNormals();put(group,cushion,cloth).name='Bồ đoàn gõ mõ';
   for(const [r,y] of [[.587,.105],[.542,.157],[.359,top-.005]])put(group,new THREE.TorusGeometry(r,.008,6,56),gold,0,y).rotation.x=Math.PI/2;
 
-  const fishZ=station.x-station.instrumentX;
+  const fishZ=place.x-place.instrumentX;
   put(group,lathe([[0,.030],[.36,.03],[.41,.093],[.37,.151],[.25,.173],[0,.173]]),cloth,0,0,fishZ);
   put(group,new THREE.TorusGeometry(.391,.011,6,36),gold,0,.103,fishZ).rotation.x=Math.PI/2;
   const shape=(start,length)=>new THREE.SphereGeometry(1,44,22,0,Math.PI*2,start,length).scale(.343,.245,.354);
@@ -70,11 +70,11 @@ export function addMokugyo(parent,grain){
   put(mallet,new THREE.SphereGeometry(.058,20,12).scale(.91,1,1),carving,0,malletLength);
   put(mallet,new THREE.CylinderGeometry(.027,.027,.105,12),cavity,0,-.024);
   function rest(){
-    mallet.position.copy(worldPoint(restGrip));
+    mallet.position.copy(worldPoint(restGrip,place));
     mallet.quaternion.setFromUnitVectors(up,v(-restDirection.z,restDirection.y,restDirection.x));
   }
   rest();
-  const contact=worldPoint(v(.067,.65,.790));
+  const contact=worldPoint(v(.067,.65,.790),place);
   return {mallet,contact,update(actor,frame){
     if(!actor||!frame?.fish?.held){rest();return;}
     const hand=actor.userData.armJoints[1].wrist,pose=fishHandPose(frame.fish);

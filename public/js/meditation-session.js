@@ -11,7 +11,7 @@ export const meditationEase=value=>{const t=clamp(value);return t*t*(3-2*t);};
 const turn=(from,to)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
 const mix=(a,b,t)=>a+(b-a)*t;
 
-export function findProstrationCushion(player,occupancy,blocked,occupiedAt=()=>false){
+export function findProstrationCushion(player,occupancy,blocked,occupiedAt=()=>false,layout,ownId=null){
   const clear=(a,b)=>{
     const samples=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/.15));
     for(let i=1;i<=samples;i++){
@@ -19,13 +19,13 @@ export function findProstrationCushion(player,occupancy,blocked,occupiedAt=()=>f
     }
     return true;
   };
-  const pads=MEDITATION_CUSHIONS.filter(pad=>!occupancy?.[pad.id]).sort((a,b)=>
+  const pads=(layout?.pads??MEDITATION_CUSHIONS).filter(pad=>!occupancy?.[pad.id]||occupancy[pad.id]===ownId).sort((a,b)=>
     Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z));
   for(const pad of pads){
     if(occupiedAt(pad))continue;
     const stance={x:pad.x+approachRadius,z:pad.z};
     if(!clear(stance,{x:pad.x-1.30,z:pad.z}))continue;
-    const route=clear(player,stance)?[stance]:findWalkPath(player,stance,blocked,{
+    const route=clear(player,stance)?[stance]:findWalkPath(player,stance,blocked,layout?.bounds??{
       step:.4,minX:MEDITATION_ROOM.minX+.31,maxX:MEDITATION_STEP_X-.04,
       minZ:MEDITATION_ROOM.minZ+.31,maxZ:MEDITATION_ROOM.maxZ-.31,maxNodes:9500
     });
@@ -36,7 +36,7 @@ export function findProstrationCushion(player,occupancy,blocked,occupiedAt=()=>f
   return null;
 }
 
-export function createMeditationSession(pad,player,now,prostrationRoute){
+export function createMeditationSession(pad,player,now,prostrationRoute,custom=false){
   const angle=Math.atan2(player.x-pad.x,player.z-pad.z),endAngle=pad.rotation+Math.PI;
   const sweep=turn(angle,endAngle),steps=Math.ceil(Math.abs(sweep)/.25);
   const route=[{x:player.x,z:player.z}];
@@ -61,6 +61,7 @@ export function createMeditationSession(pad,player,now,prostrationRoute){
   const enterAt=now+Math.max(390,Math.ceil(400+length*480)),seatedAt=enterAt+MEDITATION_ENTRY_MS;
   const kind=prostrationRoute?'prostration':pad.kind??'meditation';
   return {id:pad.id,kind,from:player.rotation??0,points,length,start:now,enterAt,seatedAt,revision:0,
+    ...(custom&&{pad}),
     action:prostrationRoute?{start:seatedAt,activeAt:seatedAt+prayerRaise}:null};
 }
 
@@ -74,7 +75,7 @@ function walk(session,pad,now){
   const segment=b.at>a.at?clamp((distance-a.at)/(b.at-a.at)):0;
   const facing=b.at>a.at?Math.atan2(b.x-a.x,b.z-a.z):pad.rotation;
   const heading=session.from+turn(session.from,facing)*meditationEase(t*6);
-  return {x:mix(a.x,b.x,segment),y:MEDITATION_FLOOR,z:mix(a.z,b.z,segment),
+  return {x:mix(a.x,b.x,segment),y:pad.ground??MEDITATION_FLOOR,z:mix(a.z,b.z,segment),
     rotation:heading+turn(heading,pad.rotation)*meditationEase((t-.66)/.34),
     phase:'approach',entry:0,focus:0,eyeClose:0,gesture:0,breath:0,remaining:0};
 }
@@ -126,6 +127,7 @@ function prostrationPose(action,now){
 }
 
 // The same timestamp selects motion and strike sound for every observer.
+export const FISH_MANUAL_IMPACT=135;
 export function woodenFishPose(action,now){
   if(!action)return null;
   const time=Math.min(now,action.stopAt??now);
@@ -135,9 +137,14 @@ export function woodenFishPose(action,now){
   const held=age>=650;
   let lift=meditationEase((age-650)/(action.activeAt-action.start-650)),hit=0;
   if(time>=action.activeAt){
-    const beat=(time-action.activeAt)%FISH_BEAT;
-    hit=beat<=FISH_IMPACT?meditationEase((beat-145)/(FISH_IMPACT-145)):
-      1-meditationEase((beat-FISH_IMPACT)/(FISH_BEAT-FISH_IMPACT));
+    if(action.manual){
+      const since=time-(action.hitAt??-Infinity);
+      hit=meditationEase(since/FISH_MANUAL_IMPACT)*(1-meditationEase((since-145)/320));
+    }else{
+      const beat=(time-action.activeAt)%FISH_BEAT;
+      hit=beat<=FISH_IMPACT?meditationEase((beat-145)/(FISH_IMPACT-145)):
+        1-meditationEase((beat-FISH_IMPACT)/(FISH_BEAT-FISH_IMPACT));
+    }
     lift=1;
   }
   const placing=action.stopAt!=null?meditationEase((now-action.stopAt)/820):0;
@@ -146,7 +153,7 @@ export function woodenFishPose(action,now){
 }
 
 export function sampleMeditation(session,now){
-  const pad=meditationCushion(session.id);
+  const pad=session.pad??meditationCushion(session.id);
   if(now<session.enterAt&&!session.exit)return walk(session,pad,now);
   const exit=session.exit;
   const progress=exit?meditationEase((now-exit.start)/(exit.end-exit.start)):0;
@@ -160,9 +167,9 @@ export function sampleMeditation(session,now){
   const eyeClose=exit?0:meditationEase((prepare-.37)/.63)*(1-release);
   const gesture=exit?0:meditationEase((prepare-.09)/.91)*(1-release);
   const breath=.5-.5*Math.cos((now-session.start)*Math.PI*2/5300);
-  return {x:mix(stance.x,pad.x,step),y:MEDITATION_FLOOR,z:mix(stance.z,pad.z,step),rotation:pad.rotation,
+  return {x:mix(stance.x,pad.x,step),y:pad.ground??MEDITATION_FLOOR,z:mix(stance.z,pad.z,step),rotation:pad.rotation,
     entry,focus,eyeClose,gesture,phase,padTop:pad.padTop,
-    fish:session.kind==='fish'&&['pickup','strike','return'].includes(phase)?woodenFishPose(session.action,now):null,
+    fish:session.kind==='fish'&&['pickup','strike','return'].includes(phase)?{...woodenFishPose(session.action,now),station:session.pad}:null,
     prostration:session.kind==='prostration'?prostrationPose(exit?null:session.action,now):null,
     standingUp:session.kind==='prostration'&&!!exit,
     breath:breath*meditationEase(entry)*(.40+.60*focus),

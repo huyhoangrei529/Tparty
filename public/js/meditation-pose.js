@@ -1,8 +1,8 @@
 import {Vector3,Quaternion} from 'three';
-import {solveTwoBone} from './avatar-actions.js?v=20261130-01';
+import {solveTwoBone} from './avatar-actions.js?v=20261213-02';
 import {MEDITATION_PAD_TOP} from './meditation-layout.js';
-import {meditationEase} from './meditation-session.js?v=20261207-04';
-import {fishHandPose} from './meditation-mokugyo.js?v=20261207-02';
+import {meditationEase} from './meditation-session.js?v=20261210-03';
+import {fishHandPose} from './meditation-mokugyo.js?v=20261210-03';
 
 const up=new Vector3(0,1,0);
 const v=(x,y,z)=>new Vector3(x,y,z);
@@ -48,8 +48,8 @@ function pinch(arm,side,weight){
 function poseProstration(avatar,frame,rig,apply){
   const u=avatar.userData,t=frame.entry,{hands,bow}=frame.prostration;
   const weight=meditationEase((t-.16)/.67);
-  const kneeY=MEDITATION_PAD_TOP+.082,kneeZ=.12;
-  const shinDrop=.133,ankleZ=kneeZ-Math.sqrt(rig.shin**2-shinDrop**2);
+  const kneeY=frame.compactKneel?.105:(frame.padTop??MEDITATION_PAD_TOP)+.082,kneeZ=.12;
+  const shinDrop=frame.compactKneel?-.075:.133,ankleZ=kneeZ-Math.sqrt(rig.shin**2-shinDrop**2);
   const hipLift=.235,hipZ=kneeZ-Math.sqrt(rig.thigh**2-hipLift**2);
   u.floorPose=weight;
   u.body.position.set(0,(kneeY+hipLift-rig.hip)*weight,hipZ*weight);
@@ -58,16 +58,16 @@ function poseProstration(avatar,frame,rig,apply){
     const fold=meditationEase((t-(i===0?.24:.41))/.47);
     const root=meditationEase(t/.42);
     const step=meditationEase((t-i*.105)/.36);
-    const stepBack=(step-root)*1.02;
+    const stepBack=frame.compactKneel?0:(step-root)*1.02;
     const push=frame.standingUp&&i===1?Math.sin(Math.PI*fold)*.25:0;
     const lift=Math.sin(Math.PI*fold)*.115+Math.sin(Math.PI*step)*.099;
     const foot=v(side*.15,mix(rig.ankle,kneeY-shinDrop,fold)+lift,mix(stepBack,ankleZ,fold)+push);
     const [hip,knee,shin]=solveTwoBone(u.legs[i].position,foot.sub(u.body.position),v(side*.06,.02,1),rig.thigh,rig.shin);
-    const toeDown=new Quaternion().setFromAxisAngle(v(1,0,0),.88*fold);
+    const toeDown=new Quaternion().setFromAxisAngle(v(1,0,0),(frame.compactKneel?.51:.88)*fold);
     u.legs[i].quaternion.copy(hip);u.knees[i].quaternion.copy(knee);
     u.ankles[i].quaternion.copy(shin.invert().multiply(toeDown));
   }
-  const support=meditationEase((bow-.17)/.53);
+  const support=frame.compactKneel?0:meditationEase((bow-.17)/.53);
   const lean=.10*Math.sin(t*Math.PI)+.066*weight+1.49*bow;
   apply(avatar,{weight:1,handWeight:0,leanX:lean,head:[.16*bow,0,0],face:{},
     upperBodyBob:-.072*bow,shoulderBounce:[-.036*weight,-.036*weight]},1,rig);

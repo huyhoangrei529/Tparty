@@ -1,14 +1,15 @@
 import * as THREE from 'three';
-import {addMeditationAltar} from './meditation-altar.js?v=20261207-04';
-import {graniteTexture,meditationPainting,woodGrain,quartzTexture,wovenTexture,lotusCeiling,
+import {addMeditationPaintings} from './meditation-paintings.js';
+import {addMeditationAltar} from './meditation-altar.js?v=20261215-02';
+import {graniteTexture,woodGrain,quartzTexture,wovenTexture,lotusCeiling,
   MEDITATION_WALL_WOOD} from './meditation-surfaces.js?v=20261207-04';
 import {addHangingLanterns} from './meditation-lanterns.js?v=20261207-02';
-import {addMokugyo} from './meditation-mokugyo.js?v=20261207-04';
+import {addMokugyo} from './meditation-mokugyo.js?v=20261211-04';
 import {MEDITATION_ROOM as room,MEDITATION_ENTRY as entry,MEDITATION_ALTAR as altar,
   MEDITATION_COLUMNS as columns,MEDITATION_CUSHIONS as cushions,MEDITATION_SQUARE,MEDITATION_PAD_RADIUS as padRadius,
   MEDITATION_PAD_TOP as padTop,MEDITATION_FLOOR as upperFloor,MEDITATION_STEP_X as stepX,
   MEDITATION_BEAM_ROWS as beamRows,MEDITATION_COLUMN_LINE as columnLine,MEDITATION_CARPET as carpet,
-  MEDITATION_WINDOWS,MEDITATION_SECONDARY_ALTAR} from './meditation-layout.js?v=20261207-04';
+  MEDITATION_WINDOWS} from './meditation-layout.js?v=20261207-04';
 
 const material=(color,roughness=.82,emission=.17)=>new THREE.MeshStandardMaterial({
   color,roughness,emissive:color,emissiveIntensity:emission
@@ -99,9 +100,6 @@ export function addMeditationRoom(world){
   tile.map=quartzTexture();
   cell.map=floorPanelTexture();
   const ceiling=new THREE.MeshBasicMaterial({map:lotusCeiling(),color:'#f4dfcd'});
-  const mural=new THREE.MeshBasicMaterial({map:meditationPainting(true),color:'#f4e4d5'});
-  const paintingWidth=MEDITATION_SECONDARY_ALTAR.tiers[0].width;
-  const sideMural=new THREE.MeshBasicMaterial({map:meditationPainting(false,Math.round((paintingWidth-.30)*800/5.42)),color:'#f0ddc9'});
   const box=(x,y,z,a,b,c,mat,collider=false)=>{
     const mesh=world.addBox(group,x,y,z,a,b,c,mat);
     mesh.castShadow=false;if(collider)world.cameraObstacles.push(mesh);return mesh;
@@ -237,19 +235,8 @@ export function addMeditationRoom(world){
   const seam=new THREE.TorusGeometry(.588,.008,6,32);seam.rotateX(-Math.PI/2);seam.translate(0,.113,0);
   repeated(group,seam,thread,elevatedCushions,'Đường may bồ đoàn');
 
-  box(minX+.27,upperFloor+4.96,centerZ,.23,8.77,17.30,wood);
-  box(minX+.41,upperFloor+4.96,centerZ,.11,8.47,16.94,trim);
-  const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(16.50,8.10),mural);
-  backdrop.name='Tranh hoa sen chính sau bàn thờ';
-  backdrop.position.set(minX+.478,upperFloor+4.96,centerZ);backdrop.rotation.y=Math.PI/2;group.add(backdrop);
-  for(const side of [-1,1]){
-    const z=centerZ+side*MEDITATION_SECONDARY_ALTAR.offset;
-    box(minX+.065,4.15,z,.13,5.72,paintingWidth,wood).name='Khung tranh bàn thờ phụ';
-    const panel=new THREE.Mesh(new THREE.PlaneGeometry(paintingWidth-.30,5.42),sideMural);
-    panel.name='Tranh hoa sen hai bên';
-    panel.position.set(minX+.134,4.15,z);panel.rotation.y=Math.PI/2;group.add(panel);
-    addLotusRelief(group,minX+.50,4.4,centerZ+side*5.70,trim);
-  }
+  addMeditationPaintings(group,box,{wallX:minX,centerZ,mainY:upperFloor+4.96,sideY:4.15,wood,trim});
+  for(const side of [-1,1])addLotusRelief(group,minX+.50,4.4,centerZ+side*5.70,trim);
   group.userData.animateAltar=addMeditationAltar(group,box,centerZ,minX,wood,vermilion,trim);
   group.userData.mokugyo=addMokugyo(group,grain);
   const lamps=[];

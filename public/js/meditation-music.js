@@ -2,9 +2,10 @@ export const MEDITATION_MUSIC_VOLUME=.15;
 export const MEDITATION_MUSIC_START=44;
 
 export class MeditationMusic {
-  constructor({source='/assets/meditation/Nhacphongthien.mp3',volume=MEDITATION_MUSIC_VOLUME}={}){
+  constructor({source='/assets/meditation/Nhacphongthien.mp3',volume=MEDITATION_MUSIC_VOLUME,startTime=MEDITATION_MUSIC_START}={}){
     this.source=source;
     this.level=volume;
+    this.startTime=startTime;
     this.target=0;
     this.inside=false;
   }
@@ -13,9 +14,7 @@ export class MeditationMusic {
     const entering=inside&&!this.inside;
     this.inside=inside;
     const target=inside?masterVolume*this.level:0;
-    if(entering&&this.audio){
-      this.requestStart();
-    }
+    if(entering&&this.audio)this.requestStart();
     if(target===this.target)return;
     this.target=target;
     this.route();
@@ -25,7 +24,7 @@ export class MeditationMusic {
 
   route(){
     if(!this.audio)return;
-    const allowed=this.target>0&&!this.audio.seeking&&this.audio.currentTime>=MEDITATION_MUSIC_START;
+    const allowed=this.target>0&&!this.audio.seeking&&this.audio.currentTime>=this.startTime;
     const target=allowed?this.target:0;
     if(!this.gain){
       this.audio.volume=target;
@@ -48,19 +47,19 @@ export class MeditationMusic {
   }
 
   requestStart(){
-    this.audio.currentTime=MEDITATION_MUSIC_START;
+    this.audio.currentTime=this.startTime;
     this.route();
   }
 
-  prepare(){
-    if(this.audio)return;
+  prepare(preload='metadata',seekOnLoad=true){
+    if(this.audio){if(preload==='auto')this.audio.preload=preload;return;}
     const audio=this.audio=new Audio();
-    audio.preload='metadata';
+    audio.preload=preload;
     audio.muted=true;
     audio.src=this.source;
-    this.requestStart();
+    if(seekOnLoad)this.requestStart();
     audio.addEventListener('loadedmetadata',()=>{
-      if(audio.currentTime<MEDITATION_MUSIC_START)this.requestStart();
+      if((seekOnLoad||this.inside)&&audio.currentTime<this.startTime)this.requestStart();
     },{once:true});
     for(const event of ['seeking','seeked','playing'])audio.addEventListener(event,()=>this.route());
     audio.addEventListener('ended',()=>{
@@ -69,9 +68,12 @@ export class MeditationMusic {
     });
   }
 
-  play(){
-    if(!this.target)return;
-    this.prepare();
+  prepareSilently(){
+    this.prepare('auto',false);
+    this.unlock();
+  }
+
+  unlock(){
     if(!this.gain){
       const Context=window.AudioContext||window.webkitAudioContext;
       if(Context){
@@ -86,6 +88,15 @@ export class MeditationMusic {
       this.route();
     }
     if(this.context?.state==='suspended')this.context.resume().catch(()=>{});
-    if(this.audio.paused)this.audio.play().catch(()=>{});
+  }
+
+  play(){
+    if(!this.target)return;
+    this.prepare();
+    if(this.audio.error){this.audio.load();this.requestStart();}
+    this.unlock();
+    if(this.audio.paused&&!this.playPending){
+      this.playPending=this.audio.play().catch(()=>{}).finally(()=>{this.playPending=null;});
+    }
   }
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {makeStethoscope,prepPose,stethoscopePose,turnForPreparation,makeSyringe} from './t1-icu-medical-view.js';
-import {solveTwoBone,UPPER_ARM,FOREARM} from './avatar-actions.js?v=20261130-01';
+import {solveTwoBone,UPPER_ARM,FOREARM} from './avatar-actions.js?v=20261213-02';
 import {ICU_BEDS,ICU_STAFF,ICU_ENTRY_Z,ICU_STAFF_ROOM,ICU_STAFF_DOOR_HALF,ICU_RECEPTION,ICU_BAG_IDS,
   ICU_SUPPLIES,ICU_CART_IDS,ICU_HANDLE_BACK,ICU_SUPPLY_PICKUP_MS,icuBagHome,icuDrawerAmount,icuSupplyOffset,icuSupplyStored,
   icuCurtainAmount,icuCurtainBlocked,ICU_MATTRESS,ICU_PATIENT_HIP_ABOVE_MATTRESS,icuBed,inIcu,nearIcuBed,

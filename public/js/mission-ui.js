@@ -1,89 +1,118 @@
 import {ui,icon} from './cinema-panels.js?v=20261207-06';
+import {templeThumbnailUrl} from './temple-shop-images.js?v=20261216-08';
 
-const clock=(milliseconds,full=false)=>{
-  const seconds=Math.max(0,Math.floor(milliseconds/1000));
-  const parts=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60];
-  return (full?parts:parts.slice(1)).map(part=>String(part).padStart(2,'0')).join(':');
-};
-
+const number=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:2});
+const currencies={copper:'Đồng',silver:'Bạc'};
+function walletPill(currency,value){
+  return ui('span',number.format(value)+' '+currencies[currency],'temple-money temple-money-'+currency);
+}
+function timeLabel(ms,weekly){
+  const minutes=Math.ceil(Math.max(0,ms)/60000);
+  if(weekly)return Math.floor(minutes/1440)+' ngày '+Math.floor(minutes%1440/60)+' giờ '+minutes%60+' phút';
+  return [Math.floor(minutes/60),minutes%60].map(value=>String(value).padStart(2,'0')).join(':');
+}
 export function mountMissionUi(root,{refresh,claim}){
-  const get=id=>root.querySelector('#'+id),daily=get('missionDaily'),rewards=get('missionRewards');
-  const list=get('missionRows'),milestones=get('missionMilestones');
-  const reset=get('missionReset'),attendance={element:null,mission:null};
+  const get=id=>root.querySelector('#'+id),list=get('missionRows'),summary=get('missionSummary');
+  const reset=get('missionReset'),footer=reset.parentElement;
   let state=null,syncedAt=0,tab='daily',pending=false,key='';
   function setTab(next){
-    tab=next;daily.hidden=tab!=='daily';rewards.hidden=tab!=='rewards';
+    tab=next;
     for(const button of root.querySelectorAll('[data-mission-tab]')){
       button.setAttribute('aria-pressed',String(button.dataset.missionTab===tab));
     }
+    paint();
   }
   for(const button of root.querySelectorAll('[data-mission-tab]'))button.onclick=()=>setTab(button.dataset.missionTab);
   get('refreshMissions').onclick=refresh;
   function countdown(){
-    if(!state||root.classList.contains('hidden'))return;
-    const elapsed=Math.max(0,performance.now()-syncedAt),time=state.serverTime+elapsed;
-    const remaining=clock(state.resetAt-time,true);
-    if(reset.textContent!==remaining)reset.textContent=remaining;
-    if(attendance.element){
-      const mission=attendance.mission;
-      const extra=state.attending&&!mission.completed?Math.min(elapsed,Math.max(0,state.resetAt-state.serverTime)):0;
-      const limit=mission.completed?mission.target:mission.target-1;
-      const label=`${clock(Math.min(limit,mission.progress+extra))} / ${clock(mission.target)}${mission.completed?' · Đã cộng XP':''}`;
-      if(attendance.element.textContent!==label)attendance.element.textContent=label;
-    }
-  }
-  setInterval(countdown,250);
-  function render(next){
-    state=next;syncedAt=performance.now();
-    const summary=get('missionSummary');summary.hidden=!next;
-    const status=get('missionStatus');status.textContent=next?'':'Đang tải nhiệm vụ…';
-    if(!next){key='';list.replaceChildren();milestones.replaceChildren();attendance.element=null;return;}
-    attendance.mission=next.missions.find(mission=>mission.id==='attendance');
-    const updates=next.missions.map(mission=>mission.id==='attendance'?mission.completed:mission.progress);
-    const updateKey=JSON.stringify([next.day,next.totalXp,next.coins,next.dailyClaimed,updates,next.milestones]);
-    if(updateKey===key){countdown();return;}
-    key=updateKey;
-    get('missionLevelBadge').textContent=next.level;
-    get('missionLevel').textContent=`Cấp ${next.level}`;
-    get('missionXp').textContent=`${next.totalXp.toLocaleString('vi-VN')} điểm kinh nghiệm`;
-    get('missionBar').max=next.xpPerLevel;get('missionBar').value=next.levelXp;
-    get('missionLevelProgress').textContent=`${next.levelXp}/${next.xpPerLevel} XP đến cấp ${next.level+1}`;
-    get('missionDailyAmount').textContent=`${next.dailyReward} Xu`;
-    get('missionDailyHint').textContent=next.dailyClaimed?'Đã nhận thưởng hôm nay.':'Hoàn thành cả 9 nhiệm vụ để nhận thưởng.';
-    get('missionBalance').textContent=`Số dư ${next.coins.toLocaleString('vi-VN')} Xu`;
-    get('missionTotalXp').textContent=`${next.dailyXp}/${next.dailyMax} XP`;
-    const completed=next.missions.filter(mission=>mission.completed).length;
-    get('missionToday').textContent=`${next.day.slice(8)}-${next.day.slice(5,7)} · ${completed}/${next.missions.length} hoàn thành`;
-    attendance.element=null;
-    list.replaceChildren(...next.missions.map(mission=>{
-      const row=ui('li',null,'mission-row'+(mission.completed?' is-complete':'')),mark=ui('span',null,'mission-mark');
-      mark.append(icon(mission.completed?'mission-check':mission.icon));
-      const details=ui('div'),progress=ui('small',mission.id==='attendance'?'':
-        `${mission.progress}/${mission.target}${mission.completed?' · Đã cộng XP':''}`,'mission-counter');
-      if(mission.id==='attendance')attendance.element=progress;
-      details.append(ui('strong',mission.name),ui('p',mission.description),progress);
-      const xp=ui('span',null,'mission-points');xp.append(ui('b',`+${mission.xp}`),ui('small','XP'));
-      row.append(mark,details,xp);return row;
-    }));
-    milestones.replaceChildren(...next.milestones.map(milestone=>{
-      const row=ui('li',null,'mission-row'),details=ui('div'),mark=ui('span',null,'mission-mark');
-      const stateLabel={locked:'Chưa mở khóa',available:'Có thể nhận',claimed:'Đã nhận'};
-      row.dataset.state=milestone.state;
-      mark.append(icon(milestone.state==='claimed'?'mission-check':milestone.state==='locked'?'mission-lock':'mission-gift'));
-      details.append(ui('strong',`Cấp ${milestone.level} · ${milestone.title}`),ui('p',stateLabel[milestone.state]));
-      row.append(mark,details);
-      if(milestone.state==='available'){
-        const button=ui('button','Nhận thưởng');button.type='button';
-        button.onclick=async()=>{if(pending)return;pending=true;button.disabled=true;
-          try{await claim(milestone.id);}finally{pending=false;button.disabled=false;}};
-        row.append(button);
+    const effect=document.getElementById('missionXpEffect');
+    const time=state?state.serverTime+Math.max(0,performance.now()-syncedAt):0;
+    if(effect){
+      effect.hidden=!(state?.xpEffect?.expiresAt>time);
+      if(!effect.hidden){
+        const seconds=Math.ceil((state.xpEffect.expiresAt-time)/1000);
+        effect.textContent='+10% XP · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
       }
-      return row;
-    }));
-    if(!next.milestones.length)milestones.append(ui('li','Chưa có mốc thưởng được công bố.','mission-empty'));
+    }
+    if(!state||root.classList.contains('hidden')||footer.hidden)return;
+    reset.textContent=timeLabel((tab==='weekly'?state.weeklyResetAt:state.resetAt)-time,tab==='weekly');
+  }
+  setInterval(countdown,1000);
+
+  function rewardChip(quantity,label,iconName){
+    const element=ui('span',null,'mission-reward');
+    element.append(icon(iconName),document.createTextNode(number.format(quantity)+' '+label));
+    return element;
+  }
+  function claimButton(id){
+    const button=ui('button','Nhận thưởng');
+    button.type='button';
+    button.onclick=async()=>{
+      if(pending)return;
+      pending=true;button.disabled=true;
+      try{await claim(id);}finally{pending=false;button.disabled=false;}
+    };
+    return button;
+  }
+  function card(mission){
+    const row=ui('li',null,'mission-row'+(mission.completed?' is-complete':''));
+    const mark=ui('span',null,'mission-mark'),details=ui('div'),reward=ui('div',null,'mission-reward-list');
+    mark.append(icon(mission.completed?'mission-check':tab==='achievements'?'mission-trophy':'mission-action'));
+    details.append(ui('strong',mission.name),ui('p',mission.description));
+    if(mission.xp)reward.append(rewardChip(mission.xp,'XP','mission-trophy'));
+    for(const currency of Object.keys(currencies))if(mission[currency])reward.append(walletPill(currency,mission[currency]));
+    for(const item of mission.items){
+      const chip=ui('span',null,'mission-reward'),image=ui('img');
+      image.alt='';image.loading='lazy';image.src=templeThumbnailUrl(item.itemId);
+      image.onerror=()=>{image.onerror=null;image.src=templeThumbnailUrl('fallback');};
+      chip.append(image,document.createTextNode(item.quantity+' '+item.name));reward.append(chip);
+    }
+    const progress=mission.duration?Math.floor(mission.progress/1000):mission.progress;
+    const target=mission.duration?Math.floor(mission.target/1000):mission.target;
+    reward.prepend(ui('small',number.format(progress)+'/'+number.format(target)+(mission.duration?' giây':'')+' - '));
+details.append(reward);
+    if(target>1){
+      const bar=ui('progress',null,'mission-row-progress');bar.max=target;bar.value=progress;
+      bar.setAttribute('aria-label','Tiến độ '+mission.name);details.append(bar);
+    }
+    if(mission.period)details.append(ui('small','Kỳ '+mission.period,'mission-counter'));
+    const status=mission.claimed?'Đã nhận thưởng':mission.completed?'Hoàn thành':progress?'Đang thực hiện':'Chưa hoàn thành';
+    details.append(ui('small',status,'mission-counter'));
+    if(mission.completed&&!mission.claimed)details.append(claimButton(mission.claimId));
+    row.append(mark,details);return row;
+  }
+  function paint(){
+    if(!state)return;
+    const rows=state.groups?.[tab]??[];
+    footer.hidden=tab==='achievements';
+    const current=rows.filter(mission=>!mission.period);
+    get('missionToday').textContent=current.filter(m=>m.completed).length+'/'+current.length+' hoàn thành';
+    const nextKey=JSON.stringify([tab,rows,tab==='achievements'?state.milestones:null]);
+    if(nextKey!==key){
+      key=nextKey;list.replaceChildren(...rows.map(card));
+      if(tab==='achievements')for(const milestone of state.milestones??[]){
+        const row=ui('li',null,'mission-row');
+        row.append(ui('strong',milestone.title),claimButton(milestone.id));list.append(row);
+      }
+    }
     countdown();
+  }
+  function render(next){
+    state=next;syncedAt=performance.now();summary.hidden=!next;
+    get('missionStatus').textContent=next?'':'Đang tải nhiệm vụ…';
+    if(!next){key='';list.replaceChildren();countdown();return;}
+    get('missionLevelBadge').textContent=next.level;
+    get('missionLevel').textContent='Cấp '+next.level;
+    get('missionXp').textContent=number.format(next.totalXp)+' điểm kinh nghiệm';
+    const bar=get('missionBar');bar.hidden=!next.xpPerLevel;
+    bar.max=next.xpPerLevel||1;bar.value=next.levelXp;
+    get('missionLevelProgress').textContent=next.xpPerLevel?number.format(next.levelXp)+'/'+number.format(next.xpPerLevel)+' XP đến cấp '+(next.level+1):'Cấp tối đa';
+    const wallet=get('missionBalance');
+    wallet.replaceChildren(...Object.keys(currencies).map(key=>walletPill(key,next.balances?.[key]??0)));
+    paint();
   }
   setTab('daily');
   return {render,setTab,error:message=>{get('missionStatus').textContent=message;},
-    updateWallet:coins=>{if(state&&state.coins!==coins)render({...state,coins});}};
+    updateWallet:balances=>{if(state&&balances)render({...state,serverTime:state.serverTime+Math.max(0,performance.now()-syncedAt),balances});}};
 }
+
