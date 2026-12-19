@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#071321">
     <title>HOMEGROUND PARTY ONLINE</title>
     <link rel="icon" type="image/png" href="/logo.png">
-    <link rel="stylesheet" href="/style.css?v=20261218-02">
+    <link rel="stylesheet" href="/style.css?v=20261218-07">
     <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor-addons/"}}</script>
   </head>
   <body>
@@ -14,8 +14,15 @@
       <header class="topbar">
         <a class="brand" href="#"><span class="brand-mark">&#x25B6;</span><span><b>HOMEGROUND PARTY</b><small>THE NIGHT PLAZA</small></span></a>
         <nav>
-          <button id="adminBtn" class="nav-btn hidden" type="button">Administrator</button>
+          <button id="adminBtn" class="nav-btn hidden" type="button" title="Administrator" aria-label="Administrator">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/>
+              <path d="m9 12 2 2 4-4"/>
+            </svg>
+            <span>Administrator</span>
+          </button>
           <button id="plazaMissions" class="nav-btn mission-trigger" type="button" aria-controls="missionModal"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-missions"/></svg><span>Nhiệm vụ</span></button>
+          <button id="templeMailboxBtn" class="nav-btn hidden" type="button" aria-label="Hòm thư"><svg class="toolbar-symbol" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 7 9-7"/></svg><span id="templeMailBadge" hidden></span></button>
           <button id="homeBtn" class="nav-btn"
             style="display: inline-flex; align-items: center; justify-content: center; gap: 5px; line-height: 1;">
             <svg class="toolbar-symbol" style="width: 13px; height: 13px; stroke-width: 1.7" aria-hidden="true"><use href="#icon-waiting-room"/></svg>
@@ -135,7 +142,7 @@
           </button>
         </div>
         <button id="sitPrompt" class="seat-interaction-prompt hidden" type="button" aria-keyshortcuts="E">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use id="contextPromptIcon" href="#icon-context-seat"/></svg>
+          
           <span class="context-prompt-label"><span id="contextPromptLabel">Ngồi trên ghế</span></span> <kbd>E</kbd>
         </button>
         <button id="returnEventChair" class="seat-interaction-prompt hidden" type="button">Trả xe</button>
@@ -145,18 +152,17 @@
           <button id="templePrayerPrompt" class="seat-interaction-prompt hidden" type="button" aria-keyshortcuts="T"><span id="templePrayerLabel"></span> <kbd>T</kbd></button>
         </div>
         <div id="postureControls" class="posture-controls hidden" aria-label="Dừng động tác">
-          <button id="postureExit" class="seat-interaction-prompt" type="button" aria-keyshortcuts="Q"><svg aria-hidden="true"><use href="#action-stand"/></svg><span>Đứng dậy</span><kbd>Q</kbd></button>
+          <button id="postureExit" class="seat-interaction-prompt" type="button" aria-keyshortcuts="Q"><span>Đứng dậy</span><kbd>Q</kbd></button>
         </div>
         <div id="oxygenControls" class="oxygen-controls hidden" aria-label="Điều khiển bình oxy">
           <button id="oxygenBreathing" class="seat-interaction-prompt" type="button">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use id="oxygenBreathingIcon" href="#icon-oxygen-cylinder"/></svg><span>Hít oxy</span>
+            <span>Hít oxy</span>
           </button>
           <button id="oxygenReturn" class="seat-interaction-prompt" type="button">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 10 5 14l4 4M5 14h10a4 4 0 0 0 0-8h-2"/></svg>Trả bình oxy
+            Trả bình oxy
           </button>
         </div>
         </div>
-        <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="icon-oxygen-cylinder" viewBox="0 0 24 24"><rect x="8" y="7" width="8" height="14" rx="3"/><path d="M10 7V4h4v3m-6-3h8m-8 8h8"/></symbol><symbol id="icon-oxygen-pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14"/></symbol></svg>
         <div id="scene" aria-label="Không gian 3D Homeground Party">
         </div>
         <div id="touchControls" class="touch-controls" aria-label="Điều khiển cảm ứng" hidden></div>
@@ -660,6 +666,8 @@
     <div id="templeFishing" class="temple-fishing" hidden>
       <button id="templeFishStart" type="button" hidden><span aria-hidden="true">🐟</span> Câu cá</button>
       <button id="templeLanternStart" type="button" hidden>Thả đèn hoa đăng</button>
+<button id="templeSummonCloud" type="button" hidden>Triệu hồi mây</button>
+<button id="templeRibbonStart" type="button" hidden>Treo dải lụa</button>
       <section id="templeFishRound" aria-label="Câu cá" hidden>
         <p id="templeFishStatus" role="status"></p>
         <div id="templeFishFight" hidden>
@@ -887,7 +895,7 @@
                 <li><span><kbd>Shift + Q</kbd></span><span>Ôm ngực</span></li>
                 <li><span><kbd>Ctrl + E</kbd></span><span>Ngồi bệt</span></li>
               </ul>
-              <p id="oxygenPostureHelp" class="hidden">Ở rạp T1, đến gần bình oxi và nhấn E. Dùng nút hiện trên màn hình để tạm dừng hoặc trả bình.</p>
+              <p id="oxygenPostureHelp" class="hidden">Ở rạp T1, đến gần bình oxi và nhấn E. Dùng nút hiện trên màn hình để tạm dừng sử dụng hoặc trả bình.</p>
             </details>
           </section>
           <section class="temple-guide-only" aria-labelledby="templeGuideDesktop">
@@ -901,7 +909,7 @@
               <li><span><kbd>E</kbd></span><span>Thực hiện tương tác gần nhất</span></li>
               <li><span><kbd>Q</kbd></span><span>Dừng hành động hoặc đứng dậy</span></li>
               <li><span><kbd>R</kbd></span><span>Lạy Phật</span></li>
-              <li><span><kbd>T</kbd></span><span>Thắp hương/khấn</span></li>
+              <li><span><kbd>T</kbd></span><span>Thắp hương/Khấn</span></li>
               <li><span><kbd>B</kbd></span><span>Bái Tổ Sư</span></li>
               <li><span><kbd>Esc</kbd></span><span>Đóng bảng đang mở hoặc hiện lại thanh chức năng.</span></li>
             </ul>
@@ -919,7 +927,7 @@
           </section>
           <section class="temple-guide-only" aria-labelledby="templeGuideActivities">
             <h3 id="templeGuideActivities">Hoạt động trong chùa</h3>
-            <p>Đến gần bồ đoàn để thiền, lạy Phật hoặc gõ mõ. Đến các lầu để thỉnh chuông, đánh trống hoặc gieo quẻ.</p>
+            <p>Đến gần bồ đoàn để thiền, lạy Phật hoặc khấn. Đến các lầu để thỉnh chuông, đánh trống hoặc gieo quẻ.</p>
             <p>Thả đèn hoa đăng: Mua đèn hoa đăng trong cửa hàng, đến gần hồ cá, nhấn E, viết điều ước và thả đèn.</p>
             <p>Trên điện thoại, chạm Thả đèn hoa đăng khi đến điểm thả bên hồ. Treo dải lụa cầu an tại cây treo dải lụa.</p>
             <p>Dùng nến hoặc hoa trong Cửa hàng để đến bàn thờ chính. Tại bàn thờ phụ, nhấn E hoặc chạm Thắp nến hay Dâng hoa khi nút hiện ra.</p>
@@ -1543,6 +1551,6 @@
     </dialog>
     <div id="toast" role="status">
     </div>
-    <script src="/socket.io/socket.io.js"></script><script type="module" src="/js/app.js?v=20261218-04"></script>
+    <script src="/socket.io/socket.io.js"></script><script type="module" src="/js/app.js?v=20261218-07"></script>
   </body>
 </html>

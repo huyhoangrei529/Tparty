@@ -635,9 +635,7 @@ body:has(#app.gathering-mode) #chatBox { right: 8px; }
 }
 .seat-interaction-prompt:hover { background: rgb(17 36 56 / .80); }
 .seat-interaction-prompt kbd { padding: 2px 4px; }
-.context-prompt-label { display: inline-grid; }
-.context-prompt-label::before { grid-area: 1 / 1; content: 'Ngồi trên ghế'; visibility: hidden; }
-#contextPromptLabel { grid-area: 1 / 1; }
+.context-prompt-label { display: inline; min-width: 0; overflow-wrap: anywhere; }
 #returnEventChair { margin-top: 34px; }
 .context-extra-controls { position: fixed; z-index: 16; left: 14px; top: calc(58% + 32px); }
 .context-extra-controls:has(.posture-controls:not(.hidden)) { top: auto; bottom: calc(42% + 8px); }
@@ -647,7 +645,6 @@ body:has(#app.gathering-mode) #chatBox { right: 8px; }
   display: flex; flex-direction: column; align-items: flex-start; gap: 5px;
 }
 @media (any-pointer: coarse) { .temple-ritual-prompts { display: none; } }
-.posture-controls svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #actionMenu.has-posture-actions { overflow-y: auto; overscroll-behavior: contain; max-height: min(182px,calc(100dvh - 112px)); }
 #actionMenu.has-posture-actions.has-t1-actions { max-height: min(242px,calc(100dvh - 112px)); }
 #actionMenu [data-posture-action][aria-pressed="true"] { color: #a9f0ff; border-color: #7bdcf5; background: #16354c; }
@@ -1279,16 +1276,73 @@ body:not(.touch-input) #plazaTouchCamera { display: none; }
 :root { --temple-ui-rgb: 36 32 27; --temple-ink: #f8e6c8; --temple-accent: #f1c981; --temple-line: #b9955d65; }
 #templeBtn { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 #templeBtn.hidden, #templeHud[hidden], #templeToolbar[hidden], #templeRhythm[hidden] { display: none; }
-#app.temple-mode .topbar nav > :not(#homeBtn,#adminBtn,#logoutBtn) { display: none !important; }
+#app.temple-mode .topbar nav > :not(#homeBtn,#adminBtn,#logoutBtn,#templeMailboxBtn) { display: none !important; }
+
+#app.temple-mode .topbar {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: auto;
+  min-height: 0;
+  padding: 6px 10px;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+#app.temple-mode .topbar .brand,
+#app.temple-mode .topbar #nameInput {
+  display: none !important;
+}
+
+#app.temple-mode .topbar nav {
+  margin: 0;
+  padding: 0;
+  gap: 5px;
+  background: transparent;
+  border: none;
+  pointer-events: auto;
+}
+
+#app.temple-mode .topbar :is(#adminBtn,#homeBtn,#logoutBtn) {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#app.temple-mode .topbar :is(#adminBtn,#homeBtn) span {
+  display: none !important;
+}
+
+#app.temple-mode .topbar :is(#adminBtn,#homeBtn,#logoutBtn) svg {
+  width: 16px !important;
+  height: 16px !important;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+#app:not(.temple-mode) .topbar #adminBtn svg {
+  display: none;
+}
 #app.temple-mode :is(#plazaControls,.controls-hint) { display: none; }
 #templeHud {
-  position: fixed; z-index: 15; top: 72px; left: max(14px,env(safe-area-inset-left));
-  width: max-content; max-width: calc(100% - 28px); display: flex; align-items: center; gap: 9px; pointer-events: none;
-  padding: 6px 8px; border-radius: 24px; background: rgb(var(--temple-ui-rgb) / .914);
-  color: var(--temple-ink); border: 1px solid var(--temple-line); font-size: var(--toolbar-panel-button-size);
+  position: fixed; z-index: 15; top: 6px; left: max(10px,env(safe-area-inset-left));
+  width: max-content; max-width: calc(100% - 20px); display: flex; align-items: center; gap: 6px; pointer-events: none;
+  padding: 3px 5px; border-radius: 18px; background: rgb(var(--temple-ui-rgb) / .914);
+  color: var(--temple-ink); border: 1px solid var(--temple-line); font-size: 10px;
 }
-#templeHud > div { display: grid; gap: 2px; }
-#templeHud small { color: #cfbaa0; font-size: var(--toolbar-panel-secondary-size); }
+#templeHud > div { display: grid; gap: 0; line-height: 1.1; }
+#templeHud small { color: #cfbaa0; font-size: 9px; }
 #templeHud > svg,#templeVisitors { display: grid; place-items: center; min-width: 26px; height: 26px; padding: 3px; border-radius: 50%; }
 #templeHud > svg { width: 26px; background: var(--temple-accent); color: rgb(var(--temple-ui-rgb)); }
 #templeVisitors { padding-inline: 5px; color: var(--temple-accent); border: 1px solid var(--temple-line); font-variant-numeric: tabular-nums; }
@@ -1316,6 +1370,7 @@ body:not(.touch-input) #plazaTouchCamera { display: none; }
 .has-zone .temple-task-zone { display: block; }
 #templeTaskNeedle { position: absolute; inset: 0 auto 0 0; width: var(--progress, 0%); background: #f3c582; }
 .has-zone #templeTaskNeedle { background: #f3c58266; border-right: 2px solid #fff2ca; }
+#templeModal[data-view="wish"] .temple-panel { width: min(320px,calc(100vw - 24px)); }
 .temple-panel {
   width: min(525px,calc(100vw - 24px)); max-height: min(680px,90dvh); overflow-y: auto; overscroll-behavior: contain;
   padding: clamp(14px,4vw,25px); margin: auto; border: 1px solid #a8845077; border-radius: 17px;
@@ -1334,6 +1389,7 @@ body:not(.touch-input) #plazaTouchCamera { display: none; }
   border: 1px solid #a8845090; border-radius: 7px;
 }
 .temple-flow textarea { resize: vertical; }
+#templeModal[data-view="wish"] .temple-flow label { width: 100%; min-width: 0; display: grid; gap: 8px; }
 .temple-button {
   min-height: 38px; max-width: 100%; padding: 7px 13px; border-radius: 8px; font: inherit; font-size: var(--toolbar-panel-button-size);
   background: rgb(var(--temple-ui-rgb)); color: #fbd59a; border: 1px solid var(--temple-line); cursor: pointer;
@@ -1342,6 +1398,7 @@ body:not(.touch-input) #plazaTouchCamera { display: none; }
 .temple-button:disabled { opacity: .47; cursor: default; }
 .temple-button:focus-visible { outline: 2px solid #ffeaba; outline-offset: 3px; }
 .temple-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+#templeModal[data-view="wish"] .temple-buttons { width: 100%; justify-content: center; }
 .temple-seed-balance { color: #ffe0a1; font-weight: 700; }
 .temple-seed-cards, .temple-garden-plots { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; width: 100%; }
 .temple-seed-card {
@@ -1367,7 +1424,7 @@ body:not(.touch-input) #plazaTouchCamera { display: none; }
 .temple-panel .shaking { animation: temple-shake .18s linear infinite alternate; }
 @keyframes temple-shake { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
 @media (max-width: 650px) {
-  #templeHud { top: 60px; left: 8px; max-width: calc(100% - 16px); }
+  #templeHud { top: 14px; left: 8px; max-width: calc(100% - 16px); }
   .temple-task { bottom: max(117px, calc(env(safe-area-inset-bottom) + 91px)); width: min(246px, calc(100vw - 24px)); }
 }
 .touch-input .temple-task {
@@ -1394,7 +1451,8 @@ body:not(.touch-input) #plazaTouchCamera { display: none; }
 #templeToolbar button:hover { transform: none; }
 #templeToolbar button svg:has(use),#templeHud svg:has(use) { fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
 #templeToolbar button:is(:hover,[aria-expanded="true"],[aria-pressed="true"]) { border-color: var(--temple-accent); color: var(--temple-accent); }
-#app.temple-toolbar-hidden #templeToolbar { display: none; }
+#app.temple-toolbar-hidden #templeToolbar { grid-template-columns: auto; width: max-content; }
+#app.temple-toolbar-hidden #templeToolbar button:not(#templeHideToolbar) { display: none; }
 #app.temple-mode #restoreFunctions { background: rgb(var(--temple-ui-rgb) / .03); }
 #app.temple-mode #restoreFunctions:focus-visible { color: var(--temple-ink); outline-color: var(--temple-accent); }
 #templeEntry {
@@ -1503,7 +1561,7 @@ body:has(#app.temple-mode) #actionMenu { left: calc(7px + env(safe-area-inset-le
 #missionBalance { display: flex; flex-wrap: wrap; gap: 5px; }
 .mission-xp-effect { position: fixed; z-index: 12; right: 12px; top: 78px; color: #ffe4a5; background: #1f1a13ed; border: 1px solid #a17c45; padding: 4px 9px; border-radius: 999px; font-size: 11px; pointer-events: none; }
 @media (max-width: 620px) {
-  #templeToolbar { grid-template-columns: repeat(11,46px); }
+  #templeToolbar { width: calc(100% - 8px); grid-template-columns: repeat(auto-fill,46px); overflow: visible; }
   #templeToolbar button { min-height: 44px; }
   body:has(#app.temple-mode) #actionMenu,#app.temple-mode #cameraHelpPanel { bottom: calc(56px + env(safe-area-inset-bottom)); }
   #app.temple-mode #cameraHelpPanel { width: min(420px,calc(100vw - 24px)); }
@@ -1618,7 +1676,7 @@ body:has(#templeFishStart:not([hidden])) #toast {
 .mission-wallet, .mission-reward-list { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-block: 6px; }
 .mission-reward, .mission-card .temple-money { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; font-size: 9px; }
 .mission-reward img, .mission-reward svg { width: 10px; height: 10px; object-fit: contain; flex: none; }
-#templePortrait, #templeVisitors { display:grid;place-items:center;border-radius:50%;width:32px;height:32px;background:#e6bb64;color:#3e2b13;font-weight:750;border:1px solid #f5d897; }
+#templePortrait, #templeVisitors { display:grid;place-items:center;border-radius:50%;width:22px;min-width:22px;height:22px;padding:0;background:#e6bb64;color:#3e2b13;font-weight:750;border:1px solid #f5d897; }
 #templeVisitors { cursor:pointer;font-size:11px; }
 #templeModal:is([data-view="account"],[data-view="share"]) .temple-panel { width:min(420px,calc(100vw - 28px));background:rgb(36 32 27 / .70);color:#d0dfe8;border-color:#b9955d65;backdrop-filter:blur(10px); }
 #templeModal:is([data-view="account"],[data-view="share"]) .temple-panel-top h2 { color:#eef3e7; }
@@ -1650,3 +1708,16 @@ body:has(#templeFishStart:not([hidden])) #toast {
 
 #templeModal[data-view="account"] .temple-account-sheet { width:100%;min-width:0;justify-self:stretch; }
 body:has(#app.temple-mode) #templeModal:is([data-view="account"],[data-view="share"]) .temple-panel-top button { background:#24201b;border-color:#b9955d65;color:#eef3e7; }
+
+#templeMailboxBtn { position:relative; }
+#templeMailBadge:not([hidden]) { position:absolute;right:-5px;top:-5px;background:#b83a2b;color:white;border-radius:12px;padding:1px 5px;font-size:10px; }
+#templeSummonCloud { min-height:30px;padding:5px 12px;font-size:11px; }
+#templeModal[data-view="mailbox"] .temple-panel { width:min(390px,calc(100vw - 24px));background:#f6f0df;color:#4e3b24;border-color:#dbca9f; }
+#templeModal[data-view="mailbox"] .temple-panel-top h2 { color:#4e3b24; }
+.temple-mailbox { display:grid;width:100%;gap:8px; }
+.temple-mail-card { display:grid;text-align:left;gap:4px;padding:12px 14px;border:1px solid #e2cfa4;border-radius:13px;background:#fff9ed;color:#49351c;font-weight:600; }
+.temple-mail-card.unread { border-color:#c99d52;background:#fff2d4; }
+.temple-mail-card small { color:#8a704f;font-weight:400; }
+
+.temple-mail-item { display:flex;align-items:center;gap:10px; }
+.temple-mail-item img { width:48px;height:48px;object-fit:contain;border-radius:8px;background:#e9dcc2; }
