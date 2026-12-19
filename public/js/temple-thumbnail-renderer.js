@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {makeTempleProduct} from './temple-merch-models.js?v=20261217-02';
-import {gearEffects} from './temple-gear-models.js?v=20261217-02';
+import {makeTempleProduct} from './temple-merch-models.js?v=20261218-06';
+import {gearEffects} from './temple-gear-models.js?v=20261218-06';
 
 // Used by the asset builder. The Shop keeps using the live avatar preview
 // for try-ons, but product cards need only the generated image.

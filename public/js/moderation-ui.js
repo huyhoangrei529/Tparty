@@ -137,6 +137,7 @@ function durationText(duration){
 
 export function createModerationUi({openModal,closeModals,closeChatReport,toast,socket,signIn,retryAccess}){
   const groups=[
+    {label:'Quà Chùa An Lạc',icon:'icon-admin-inbox',items:{templeMail:'Gửi quà'}},
     {label:'Hộp thư',icon:'icon-admin-inbox',items:{reports:'Tổng hợp',chatReports:'Tin nhắn',bugReports:'Báo lỗi',contact:'Liên hệ'}},
     {label:'Hạn chế',icon:'icon-admin-shield',items:{all:'Tất cả',chat:'Cấm chat',account:'Cấm tài khoản',ip:'Cấm IP',combined:'Cấm kết hợp'}},
     {label:'Phòng chiếu',icon:'icon-media-video',items:{cinemas:'Phòng chiếu'}},
@@ -522,6 +523,19 @@ export function createModerationUi({openModal,closeModals,closeChatReport,toast,
     eventManager=null;
     t1Manager=null;
     effectsManager=null;
+    if(tab==='templeMail'){
+      const token=++sequence;content.replaceChildren(node('p','Đang tải…'));
+      try{
+        const reply=await fetch('/api/admin/temple-mail',{cache:'no-store'});if(!reply.ok)throw Error('FORBIDDEN');const data=await reply.json();if(token!==sequence)return;
+        const panel=node('section',null,'admin-card'),recipient=node('select'),kind=node('select'),title=node('input'),message=node('textarea'),quantity=node('input');
+        for(const item of data.recipients){const option=node('option',item.name+' · '+item.id);option.value=item.id;recipient.append(option);}
+        for(const item of [{id:'none',name:'Thư không đính kèm'},{id:'copper',name:'Đồng'},{id:'silver',name:'Bạc'},{id:'xp',name:'XP'},...data.items]){const option=node('option',item.name);option.value=item.id;kind.append(option);}
+        title.placeholder='Tiêu đề';title.maxLength=120;message.placeholder='Nội dung';quantity.type='number';quantity.min='1';quantity.max='1000000';quantity.value='1';
+        let giftRequestId=crypto.randomUUID();
+        const sendGift=button('Gửi quà',async()=>{if(saving)return;saving=true;sendGift.disabled=true;try{const reply=await fetch('/api/admin/temple-mail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({recipient:recipient.value,title:title.value,content:message.value,kind:kind.value,quantity:Number(quantity.value),requestId:giftRequestId})});if(!reply.ok)throw Error('MAIL_FAILED');toast('Đã gửi quà.');giftRequestId=crypto.randomUUID();title.value='';message.value='';}catch{toast('Không gửi được quà. Kiểm tra dữ liệu.');}finally{saving=false;sendGift.disabled=false;}});
+        panel.append(node('h3','Gửi phần thưởng Chùa An Lạc'),node('label','Người nhận'),recipient,title,message,node('label','Phần thưởng'),kind,quantity,sendGift);content.replaceChildren(panel);
+      }catch{content.replaceChildren(node('p','Không tải được danh sách người nhận.'));}return;
+    }
     if(tab==='t1Cinema'){
       sequence++;
       t1Manager=createT1Manager();

@@ -29,22 +29,21 @@ import {T1_DOORS,T1_INNER_WALL,T1_WALL_BAYS,T1_WALL_THICKNESS,initialT1DoorState
   t1DoorPose,t1DoorInRange,t1DoorsBlock,t1DoorActor} from './t1-doors.js?v=20261207-04';
 import {MEDITATION_ROOM,MEDITATION_ENTRY,MEDITATION_STEP_X,MEDITATION_SHOE_LINE,MEDITATION_FISH,inMeditation,meditationGround,
   meditationOccupantBlocked,meditationFootwearReady,meditationAudioInside,isMeditationCinemaPreset} from './meditation-layout.js?v=20261207-04';
-import {addMeditationRoom} from './meditation-view.js?v=20261211-04';
+import {addMeditationRoom} from './meditation-view.js?v=20261218-06';
 import {createSceneTouch,joystickMovement,planTapRoute,WALK_SPEED,RUN_SPEED,TAP_RUN_DISTANCE} from './scene-touch.js?v=20261216-02';
 import {sampleMeditation,FISH_MANUAL_IMPACT} from './meditation-session.js?v=20261216-01';
 import {dropMeditationShoes,clearMeditationShoes,updateMeditationFootwear} from './meditation-footwear.js?v=20261211-04';
-import {poseMeditation} from './meditation-pose.js?v=20261216-01';
-import {WoodenFishAudio} from './meditation-mokugyo.js?v=20261211-04';
-import {TEMPLE_ID,TEMPLE_WALK_BOUNDS,TEMPLE_STEP,TEMPLE_SHOE_LINE,TEMPLE_FISH,TEMPLE_STATIONS,templeGround,templeBlocked,templeReserved,templePondReserved,templeInHall} from './temple-layout.js?v=20261218-02';
+import {poseMeditation} from './meditation-pose.js?v=20261218-06';
+import {WoodenFishAudio} from './meditation-mokugyo.js?v=20261218-06';
+import {TEMPLE_ID,TEMPLE_WALK_BOUNDS,TEMPLE_STEP,TEMPLE_SHOE_LINE,TEMPLE_FISH,TEMPLE_STATIONS,templeGround,templeBlocked,templeReserved,templePondReserved,templeInHall,templeWeaponPlacement} from './temple-layout.js?v=20261218-07';
 import {cloudClearance,cloudIsMounted,TEMPLE_CLOUD_TRANSITION} from './temple-ride.js?v=20261217-01';
-import {disposeTempleGear,fitTempleGearHalos,updateTempleGear} from './temple-gear-view.js?v=20261218-02';
+import {disposeTempleGear,fitTempleGearHalos,updateTempleGear} from './temple-gear-view.js?v=20261218-07';
 import {TEMPLE_SWEEP_READY,TEMPLE_SWEEP_RETURN} from './temple-rules.js?v=20261216-01';
-import {buildTempleScene} from './temple-scene.js?v=20261218-03';
+import {buildTempleScene} from './temple-scene.js?v=20261218-07';
 import {TEMPLE_GRAPHICS,TEMPLE_DETAIL_LEVELS} from './temple-preferences.js?v=20261216-01';
-import {makeTempleCushion,templeRobeWeave,templeRobeFabric,TEMPLE_ROBE_CUTS} from './temple-merch-models.js?v=20261216-08';
+import {makeTempleCushion,templeRobeWeave,templeRobeFabric,TEMPLE_ROBE_CUTS} from './temple-merch-models.js?v=20261218-06';
 import {createTempleRobeCloth,disposeTempleRobe,fitTempleRobe} from './temple-robe.js?v=20261216-08';
-import {buildTempleCushionSparks} from './temple-cushion-sparks.js?v=20261217-02';
-import {templeCushionTier} from './temple-cosmetic-design.js?v=20261216-08';
+import {buildTempleCushionSparks} from './temple-cushion-sparks.js?v=20261218-07';
 import {templeProduct} from './temple-merchandise.js?v=20261217-01';
 import {MEDITATION_WALL_WOOD,woodGrain} from './meditation-surfaces.js?v=20261207-04';
 import {cinemaFloorHeight,cinemaTreadStart,seatPosition,rowJUnitId,rowJSeatIds,seatApproachPosition,seatSittingPosition,indoorAisleCenters,outdoorAisleCenters,roomSpawnPosition,SEAT_IDS,GATHERING_BOUNDS,GATHERING_STAGE,GATHERING_PEDESTAL,GATHERING_SEAT_IDS,GATHERING_TABLE_X,GATHERING_TABLE_HALF_WIDTH,GATHERING_TABLE_HALF_DEPTH,gatheringBlocked,gatheringFloorHeight,CINEMA_SCREEN_Z,CINEMA_SCREEN_WIDTH,CINEMA_SCREEN_HEIGHT,CINEMA_SCREEN_BOTTOM,CINEMA_STAGE_TOP,CINEMA_STAGE_BACK_OFFSET,CINEMA_STAGE_FRONT_Z,SEAT_FOOTREST_DEPTH,INDOOR_SEAT_FRONT_OFFSET,OUTDOOR_SEAT_FRONT_OFFSET,INDOOR_WALL_INNER_X,INDOOR_ROOM_WALL_X,INDOOR_SEAT_WIDTH,INDOOR_ROW_J_UNIT_WIDTH,INDOOR_ROW_J_REAR_OFFSET,INDOOR_REAR_WALL_Z,OUTDOOR_SCREEN_Z,OUTDOOR_WALK_ROCKS,outdoorRockRim,outdoorGroundHeight,isOutdoorRockBlocked,isOutdoorRailBlocked,OUTDOOR_FLOOR_WIDTH,OUTDOOR_FLOOR_HALF_WIDTH,OUTDOOR_SEATING_ROW_WIDTH,OUTDOOR_SCREEN_TO_STAGE_CLEARANCE,OUTDOOR_STAGE_TOP,OUTDOOR_STAGE_BACK_Z,OUTDOOR_STAGE_FRONT_Z,OUTDOOR_DECK_START,OUTDOOR_DECK_END,OUTDOOR_REAR_AISLE_WIDTH,OUTDOOR_REAR_AISLE_START_Z,OUTDOOR_REAR_RAIL_Z,OUTDOOR_BAR_STOOL_IDS,OUTDOOR_BAR_CLEARANCE,OUTDOOR_BAR_GATE_HALF_WIDTH,OUTDOOR_WORLD_MIN_X,OUTDOOR_BAR_CENTER_X,OUTDOOR_BAR_COUNTER_CENTER_X,OUTDOOR_BAR_MENU_CENTER_X,OUTDOOR_BAR_MENU_CENTER_Z,OUTDOOR_BAR_FOOTPRINT_X,OUTDOOR_BAR_CENTER_Z,OUTDOOR_BAR_DEPTH_X,OUTDOOR_BAR_LENGTH_Z,OUTDOOR_ROW_J_Z,OUTDOOR_SEAT_WIDTH,OUTDOOR_ROW_J_SEAT_WIDTH,OUTDOOR_ROW_J_UNIT_WIDTH,OUTDOOR_SEAT_EDGE_X,OUTDOOR_ROW_J_EDGE_X,OUTDOOR_ROW_J_OUTER_SEAT_X,OUTDOOR_ROW_SEAT_PITCH,OUTDOOR_SECTION_AISLE_WIDTH,OUTDOOR_SIDE_AISLE_WIDTH,PLAZA_CHARACTER_HEIGHT,walkVector,viewRelativeHeading,shortestAngleDelta,firstPersonMovement,footrestAmount,footrestBlocks,FOOTREST_TRAVEL,FOOTREST_DURATION,findWalkPath,unpackDepthRGBA,screenFragmentVisible,PLAZA_GRID_UNIT,PLAZA_INTERACTIVE_HALF,PLAZA_FRONT_BOUNDARY,PLAZA_SIDE_WALL_REAR_Z,PLAZA_SIDE_WALL_FRONT_Z,PLAZA_BENCH_WIDTH,PLAZA_BENCH_DEPTH,PLAZA_BENCH_SEAT_Y,plazaBenchPosition,plazaBenchLocation,plazaPlanterLocation,plazaFurnitureBlocked,PLAZA_LAMP_X,PLAZA_LAMP_Z,PLAZA_BENCH_COUNT_PER_SIDE,PLAZA_BUILDING_WIDTH,PLAZA_BUILDING_INNER_X,PLAZA_BUILDING_CENTER_X,PLAZA_REAR_WALL_HEIGHT,PLAZA_SCREEN_CLEARANCE,PLAZA_STREET_LAMP_HEIGHT,PLAZA_TOWER_SCREEN_WIDTH,PLAZA_TOWER_SCREEN_HEIGHT,PLAZA_SIGN_CENTER_X,PLAZA_SIGN_WIDTH,PLAZA_REAR_WALL_Z,PLAZA_REAR_WALK_LIMIT,PLAZA_REAR_WALL_SIGN_TEXT} from './shared.js?v=20261208-02';
@@ -1382,7 +1381,7 @@ export class World3D {
       const u=this.local?.userData,id=u?.id,from=this.local?.position;
       const cloud=cloudIsMounted(u?.templeRide)&&templeProduct(u.templeRide.id);
       if(cloud){
-        if(templeInHall(x,z))return true;
+
         r=Math.max(r,cloudClearance(cloud));
       }
       const a=this.temple?.actions.get(id),sweep=a?.kind==='sweep'?TEMPLE_STATIONS[a.id]:null;
@@ -1453,7 +1452,7 @@ export class World3D {
       if(meditation&&dx<0&&!meditationFootwearReady(u.meditationFootwear,u.avatarAppearance)){
         nx=Math.max(MEDITATION_SHOE_LINE,nx);
       }
-      if(temple&&x>=TEMPLE_SHOE_LINE&&nx<TEMPLE_SHOE_LINE&&templeInHall(nx,nz)&&
+      if(temple&&!cloudIsMounted(u.templeRide)&&x>=TEMPLE_SHOE_LINE&&nx<TEMPLE_SHOE_LINE&&templeInHall(nx,nz)&&
         !meditationFootwearReady(u.meditationFootwear,u.avatarAppearance))nx=TEMPLE_SHOE_LINE;
       if(!blocked(nx,nz)){position.x=nx;position.z=nz;continue;}
       if(!blocked(nx,z))position.x=nx;
@@ -2452,7 +2451,7 @@ export class World3D {
     if(this.temple){
       const action=actor?.userData.meditation?.action,time=this.postureTime(now);
       const impact=(action?.hitAt??Infinity)+FISH_MANUAL_IMPACT;
-      if(action?.manual&&time>=impact&&time-impact<220&&!(action.stopAt<impact)&&this.templeFishImpact!==impact){
+      if(action?.manual&&actor.userData.meditationFrame?.fish?.held&&time>=impact&&time-impact<140&&!(action.stopAt<impact)&&this.templeFishImpact!==impact){
         this.templeFishImpact=impact;
         this.onTempleSound?.('fish',instrument.contact,{accent:.86+.13*Math.sin(impact*.013)});
       }
@@ -3617,23 +3616,24 @@ export class World3D {
     if(options.interactive)model.userData.nameplate.visible=false;
     const cushion=options.cushion&&makeTempleCushion(options.cushion);
     if(cushion)scene.add(cushion);
-    const sparks=templeCushionTier(options.cushion)==='premium'?buildTempleCushionSparks(scene,{preview:true}):null;
-    const previewSeat=[{key:options.cushion?.id,x:0,y:.16,z:0}];
+    const sparks=options.cushion?.currency==='silver'?buildTempleCushionSparks(scene,{preview:true}):null;
+    const previewSeat=[{key:options.cushion?.id,x:0,y:.16,z:0,item:options.cushion}];
     const renderer=reusable??new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
     const canvas=renderer.domElement;container.replaceChildren(canvas);
     const camera=new THREE.PerspectiveCamera(32,1,.1,20);
     const animatedGear=options.weapon||options.cloud;
     const ride=options.cloud?{id:options.cloud,start:-500}:null;
     let distance=options.cloud?7.35:options.weapon?5.9:cushion?3.8:options.interactive?4.55:5.2,
-      target=animatedGear?1.47:cushion?.75:1.1,pointer=null,lastX=0,lastY=0;
+      target=cushion?.75:animatedGear?1.47:1.1,pointer=null,lastX=0,lastY=0;
     let animation=0,lastFrame=-Infinity;
     const render=(now=performance.now())=>{
       const fit=animatedGear?distance*Math.max(1,.92/camera.aspect):distance;
       camera.position.set(0,target+.10,fit);camera.lookAt(0,target,0);
       if(animatedGear){
         resetArmJoints(model.userData);
-        model.userData.body.position.y=0;
-        updateTempleGear(model,{weaponId:options.weapon,ride,time:now/1000,clock:now,
+        if(cushion)poseMeditation(model,{entry:1,padTop:.16,breath:0,gesture:1,eyeClose:0},ACTION_LEG_RIG,applyAvatarAction);
+        else model.userData.body.position.y=0;
+        updateTempleGear(model,{weaponId:options.weapon,ride,time:now/1000,clock:now,busy:!!cushion,
           pose:pose=>applyAvatarAction(model,pose,1,ACTION_LEG_RIG)});
         fitTempleRobe(model,now);
       }
@@ -4705,7 +4705,10 @@ export class World3D {
       const far=avatar.position.distanceToSquared(this.camera.position);
       gearQuality=far>900?0:far>256?1:(this.templeDetailLevel??2)+1;
       const clock=this.postureTime(now);
-      updateTempleGear(avatar,{weaponId:u.avatarAppearance?.templeWeapon,ride:u.templeRide,
+      const gesture=this.temple.actions.get(u.id);
+      const religious=u.meditation&&u.meditation.kind!=='fish'&&clock>=u.meditation.enterAt||['prayer','patriarch'].includes(gesture?.kind)&&clock>=gesture.arriveAt;
+      const groundPlacement=religious?(u.meditation?.weaponGround??gesture?.weaponGround??templeWeaponPlacement(u.meditation?.pad??gesture?.target??avatar.position,u.meditation?.pad?.rotation??gesture?.target?.face??avatar.rotation.y,this.meditationOccupancy,u.id)):null;
+      updateTempleGear(avatar,{weaponId:u.avatarAppearance?.templeWeapon,ride:u.templeRide,groundPlacement,
         time:clock/1000,clock,quality:gearQuality,busy,pose:pose=>applyAvatarAction(avatar,pose,1,ACTION_LEG_RIG)});
     }
     if(u.templeRobeCloth?.visible&&(u.local||avatar.position.distanceToSquared(this.camera.position)<[140,256,400,625][this.templeDetailLevel??2]||now-(u.robeFitAt??0)>[160,120,90,65][this.templeDetailLevel??2])){

@@ -8,11 +8,20 @@ const up=v(0,1,0);
 const restGrip=v(.53,.395,.42),restDirection=v(-.13,-.16,.98).normalize();
 const malletLength=.465;
 
-function worldPoint(value,place=station){return v(place.x-value.z,(place.ground??floor)+value.y,place.z+value.x);}
+function worldPoint(value,place=station){return value.clone().applyAxisAngle(up,place.rotation).add(v(place.x,place.ground??floor,place.z));}
+// The same ellipsoid dimensions are used by the shell mesh and the contact calculation.
+export function mokugyoContact(place=station){
+  const x=.067,z=-.285,ry=.245,rx=.343,rz=.354;
+  const y=ry*Math.sqrt(1-(x/rx)**2-(z/rz)**2);
+  const normal=v(x/(rx*rx),y/(ry*ry),z/(rz*rz)).normalize();
+  const surface=v(x,.385+y,place.x-place.instrumentX+z);
+  return {surface,center:surface.clone().addScaledVector(normal,.057)};
+}
 
 export function fishHandPose(frame){
   const {lift,hit,reaching,grip}=frame;
-  const head=v(.067,.65+.285*(1-hit),.790-.077*(1-hit));
+  const {center}=mokugyoContact(frame.station??station);
+  const head=center.clone().add(v(0,.285*(1-hit),-.077*(1-hit)));
   const axis=v(-.422,.24-.47*hit,.89).normalize();
   const liftGrip=head.clone().addScaledVector(axis,-malletLength);
   return {gripPoint:worldPoint(restGrip.clone().lerp(liftGrip,lift),frame.station),shaft:axis.lerp(restDirection,1-lift).normalize(),reaching,grip};
@@ -74,15 +83,15 @@ export function addMokugyo(parent,grain,place=station){
     mallet.quaternion.setFromUnitVectors(up,v(-restDirection.z,restDirection.y,restDirection.x));
   }
   rest();
-  const contact=worldPoint(v(.067,.65,.790),place);
+  const target=mokugyoContact(place),contact=worldPoint(target.surface,place),headContact=worldPoint(target.center,place);
   return {mallet,contact,update(actor,frame){
     if(!actor||!frame?.fish?.held){rest();return;}
     const hand=actor.userData.armJoints[1].wrist,pose=fishHandPose(frame.fish);
     mallet.position.copy(hand.localToWorld(v(0,-.079,0)));
-    const dir=v(-pose.shaft.z,pose.shaft.y,pose.shaft.x);
+    const dir=pose.shaft.clone().applyAxisAngle(up,place.rotation);
     // At impact the mallet head follows the striking surface while the hand stays on its handle.
     const impact=frame.fish.lift*frame.fish.hit;
-    dir.lerp(contact.clone().sub(mallet.position).normalize(),impact).normalize();
+    dir.lerp(headContact.clone().sub(mallet.position).normalize(),impact).normalize();
     mallet.quaternion.setFromUnitVectors(up,dir);
   }};
 }

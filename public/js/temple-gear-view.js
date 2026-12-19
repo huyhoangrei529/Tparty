@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {templeProduct} from './temple-merchandise.js?v=20261217-01';
 import {cloudLift,cloudIsMounted} from './temple-ride.js?v=20261217-01';
-import {buildTempleWeapon,buildTempleCloud,buildWeaponHalo,gearEffects} from './temple-gear-models.js?v=20261217-02';
+import {buildTempleWeapon,buildTempleCloud,buildWeaponHalo,gearEffects} from './temple-gear-models.js?v=20261218-06';
 
 const weapons=new Map(),clouds=new Map(),halos=new Map();
 const orientation=new T.Quaternion(),wristOrientation=new T.Quaternion();
@@ -34,7 +34,7 @@ export function disposeTempleGear(avatar){
   u.weaponVisual=u.cloudVisual=null;
 }
 
-function updateWeapon(avatar,item,hold,quality,time,pose){
+function updateWeapon(avatar,item,hold,quality,time,pose,groundPlacement){
   const u=avatar.userData,haloKey=item?.id;
   if(u.weaponVisual?.key!==haloKey){
     release(u.weaponVisual);u.weaponVisual=null;
@@ -77,6 +77,14 @@ function updateWeapon(avatar,item,hold,quality,time,pose){
     minimum=Math.min(minimum,corner.set(x,y,z).applyQuaternion(backRotation).y+backPoint.y);
   }
   backPoint.y+=Math.max(0,.065-minimum);
+  if(groundPlacement&&!visual.groundPoint)visual.groundPoint=new T.Vector3(groundPlacement.x,groundPlacement.y-bounds.min.y,groundPlacement.z);
+  const keepGround=!!groundPlacement||hold&&!!visual.groundPoint;
+  visual.groundBlend=T.MathUtils.damp(visual.groundBlend??0,keepGround?1:0,11,dt);
+  if(visual.groundPoint){
+    const localGround=avatar.worldToLocal(corner.copy(visual.groundPoint));
+    backPoint.lerp(localGround,visual.groundBlend);backRotation.slerp(orientation,visual.groundBlend);
+    if(hold&&visual.carry===0||!keepGround&&visual.groundBlend<.002){visual.groundPoint=null;visual.groundBlend=0;}
+  }
   model.position.copy(handPoint).lerp(backPoint,visual.carry);
   model.quaternion.copy(handRotation).slerp(backRotation,visual.carry);
   if(ringA){ringA.rotation.y=time*.82;ringB.rotation.x=-time*.64;}
@@ -113,7 +121,7 @@ export function fitTempleGearHalos(avatar,time,quality=3){
   u.weaponVisual.haloEffects.update(time,quality);
 }
 
-export function updateTempleGear(avatar,{weaponId,ride,time,clock,quality=3,busy=false,pose}){
+export function updateTempleGear(avatar,{weaponId,ride,time,clock,quality=3,busy=false,pose,groundPlacement}){
   const u=avatar.userData,weapon=templeProduct(weaponId);
   const lift=cloudLift(ride,clock);
   const show=cloudIsMounted(ride)||lift>0;
@@ -139,7 +147,13 @@ export function updateTempleGear(avatar,{weaponId,ride,time,clock,quality=3,busy
     view.formations.scale.set(breath,1+.04*Math.sin(time*1.47),breath);
     for(const [index,formation] of view.formations.children.entries()){
       const y=formation.userData.restY;
-      if(y!=null&&quality>0)formation.position.y=y+Math.sin(time*1.8+index*1.43)*(.008+.010*cloud.tier);
+      if(y!=null)formation.position.y=y+Math.sin(time*1.8+index*1.43)*(.008+.010*cloud.tier);
+      if(formation.userData.puffScale){
+        const [x,sy,z]=formation.userData.puffScale,phase=time*.8+index*1.43,grow=1+.10*Math.sin(phase);
+        formation.scale.set(x*grow,sy*(1+.08*Math.cos(phase)),z*grow);
+        const [px,,pz]=formation.userData.restPosition;
+        formation.position.x=px+.025*Math.sin(phase);formation.position.z=pz+.025*Math.cos(phase);
+      }
     }
     if(!busy){
       for(const [index,leg] of u.legs.entries()){
@@ -150,5 +164,5 @@ export function updateTempleGear(avatar,{weaponId,ride,time,clock,quality=3,busy
     }
     view.effects.update(time,quality);
   }
-  updateWeapon(avatar,weapon?.kind==='weapon'?weapon:null,!busy,quality,time,pose);
+  updateWeapon(avatar,weapon?.kind==='weapon'?weapon:null,!busy,quality,time,pose,groundPlacement);
 }

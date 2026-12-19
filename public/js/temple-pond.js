@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {TEMPLE_POND} from './temple-layout.js?v=20261216-08';
-import {KOI_COUNT,sampleTempleKoi} from './temple-koi-motion.js?v=20261214-01';
+import {TEMPLE_POND} from './temple-layout.js?v=20261218-07';
+import {KOI_COUNT,sampleTempleKoi} from './temple-koi-motion.js?v=20261218-07';
 
 const TAU=2*Math.PI;
 const koiColors=['#f04f2b','#f58425','#bd301f','#db4f32','#d06826','#fcf3dd'];
@@ -125,7 +125,7 @@ export function buildTemplePond(root,batch,setInstance,noise,stone){
     part.boundingSphere=new T.Sphere(new T.Vector3(p.x,-.35,p.z),p.radius+1);
     part.instanceMatrix.setUsage(T.DynamicDrawUsage);
   }
-  const released=new Map(),caughtLast=new Map(),hide={sx:0,sy:0,sz:0};
+  const positions=[],released=new Map(),caughtLast=new Map(),hide={sx:0,sy:0,sz:0};
   let lastFrame=-Infinity,hiddenFish=0;
   function update(seconds,camera,light,performanceMode,caught){
     wave.value=seconds;waterMat.color.setRGB(.076+.025*light,.246-.078*light,.288-.052*light);
@@ -137,7 +137,7 @@ export function buildTemplePond(root,batch,setInstance,noise,stone){
     lastFrame=seconds;hiddenFish=mask;
     for(let i=0;i<KOI_COUNT;i++){
       if(caught?.has(i)){
-        caughtLast.set(i,caught.get(i));
+        positions[i]=null;caughtLast.set(i,caught.get(i));
         released.delete(i);
         for(const part of moving)setInstance(part,i,hide);
         continue;
@@ -157,6 +157,7 @@ export function buildTemplePond(root,batch,setInstance,noise,stone){
         x=T.MathUtils.lerp(release.point.x,x,mix);z=T.MathUtils.lerp(release.point.z,z,mix);
         y=T.MathUtils.lerp(Math.min(p.waterY-.10,release.point.y),y,mix);
       }
+      positions[i]={x,y,z};
       const cos=Math.cos(yaw),sin=Math.sin(yaw);
       poseKoi(i,swing,(part,side,forward,ry,rx,scale,height=0,rz=0)=>setInstance(moving[part],i,{
         x:x+size*(cos*side+sin*forward),y:y+size*height,z:z+size*(-sin*side+cos*forward),
@@ -184,7 +185,7 @@ export function buildTemplePond(root,batch,setInstance,noise,stone){
     };
     return fish;
   }
-  return {water,update,makeCaughtFish,setMoonlight(direction,strength){
+  return {water,positions,update,makeCaughtFish,setMoonlight(direction,strength){
     moonDirection.value.copy(direction);moonStrength.value=strength;
     waterMat.roughness=.31+.21*strength;waterMat.metalness=.16-.10*strength;
   }};

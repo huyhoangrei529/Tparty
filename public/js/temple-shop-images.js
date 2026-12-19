@@ -40,7 +40,7 @@ let liveRenderer,rendererIdle=0,rendering=Promise.resolve();
 function renderMissing(item){
   const job=rendering.then(async()=>{
     clearTimeout(rendererIdle);
-    const {createTempleThumbnailRenderer}=await import('./temple-thumbnail-renderer.js?v=20261217-02');
+    const {createTempleThumbnailRenderer}=await import('./temple-thumbnail-renderer.js?v=20261218-06');
     liveRenderer??=createTempleThumbnailRenderer();
     try{return await liveRenderer.draw(item);}
     finally{

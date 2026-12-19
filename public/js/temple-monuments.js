@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {TEMPLE_BANYANS,TEMPLE_TREE,TEMPLE_PRAYER_BRANCHES,TEMPLE_PRAYER_TWIGS,templeAerialRoots,TEMPLE_GUANYIN,TEMPLE_TOWER,TEMPLE_GUANYIN_LAMPS,TEMPLE_TOWER_LAMPS,TEMPLE_STONE_LAMP_SCALE,TEMPLE_STONE_LAMP_HEIGHT} from './temple-layout.js?v=20261216-08';
+import {TEMPLE_BANYANS,TEMPLE_TREE,TEMPLE_PRAYER_BRANCHES,TEMPLE_PRAYER_TWIGS,templeAerialRoots,TEMPLE_GUANYIN,TEMPLE_TOWER,TEMPLE_GUANYIN_LAMPS,TEMPLE_TOWER_LAMPS,TEMPLE_STONE_LAMP_SCALE,TEMPLE_STONE_LAMP_HEIGHT} from './temple-layout.js?v=20261218-07';
 import {PLAZA_STREET_LAMP_HEIGHT} from './shared.js';
 import {addPlazaLampHead} from './plaza-lamp-head.js';
 
@@ -209,8 +209,8 @@ export function buildTempleMonuments(root,{mesh,batch,canvas,noise,cameraObstacl
   }
   const pedestalTop=contactY(pedestal,true),sole=contactY(dress,false);
   statue.position.y+=pedestalTop-sole;
-  const stoneSupport=profile([[0,0],[.44,0],[.46,.11],[.42,.24],[.33,.33],[.25,.44],[.21,1.61],[.25,1.75],
-    [.30,1.84],[.30,TEMPLE_STONE_LAMP_HEIGHT],[0,TEMPLE_STONE_LAMP_HEIGHT]],20);
+  const stoneSupport=profile([[0,0],[.44,0],[.46,.055],[.42,.12],[.33,.165],[.25,.22],[.21,.805],[.25,.875],
+    [.30,.92],[.30,TEMPLE_STONE_LAMP_HEIGHT],[0,TEMPLE_STONE_LAMP_HEIGHT]],20);
   const scale=PLAZA_STREET_LAMP_HEIGHT/6*TEMPLE_STONE_LAMP_SCALE,lampHeight=4.72*scale;
   const iron=new T.MeshStandardMaterial({color:0x252c31,metalness:.52,roughness:.53}),trim=new T.MeshStandardMaterial({color:0x4a5357,metalness:.46,roughness:.48});
   const glass=new T.MeshStandardMaterial({color:0xffefd0,emissive:0xffc36b,emissiveIntensity:0,roughness:.32});

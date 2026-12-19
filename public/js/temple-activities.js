@@ -1,4 +1,4 @@
-import {templeStation,templeGround,templeBlocked,templeCushionsNear,TEMPLE_INCENSE_SITES,TEMPLE_GUANYIN,TEMPLE_BELL,TEMPLE_DRUM,TEMPLE_PAVILIONS} from './temple-layout.js?v=20261216-08';
+import {templeStation,templeGround,templeBlocked,templeCushionsNear,TEMPLE_INCENSE_SITES,TEMPLE_GUANYIN,TEMPLE_BELL,TEMPLE_DRUM,TEMPLE_PAVILIONS} from './temple-layout.js?v=20261218-07';
 import {TEMPLE_SWEEP_READY,TEMPLE_SWEEP_RETURN,TEMPLE_BELL_IMPACT,TEMPLE_RIBBON_ATTACH} from './temple-rules.js?v=20261216-01';
 
 // Nhịp, thời lượng và chuyển động gốc được lấy mẫu theo dấu thời gian máy chủ.

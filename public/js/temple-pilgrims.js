@@ -1,9 +1,9 @@
 import * as T from 'three';
-import {templeGround} from './temple-layout.js?v=20261216-08';
-import {TEMPLE_NPC_COUNT,TEMPLE_NPC_INTERVAL,TEMPLE_PILGRIM_ROUTES,createTempleNpcIndex,sampleTempleNpc,templeNpcId} from './temple-npc-motion.js?v=20261211-07';
+import {templeGround} from './temple-layout.js?v=20261218-07';
+import {TEMPLE_NPC_COUNT,TEMPLE_NPC_INTERVAL,TEMPLE_PILGRIM_ROUTES,createTempleNpcIndex,sampleTempleNpc,templeNpcId} from './temple-npc-motion.js?v=20261218-07';
 import {buildTempleBroom} from './temple-broom.js';
 
-export {TEMPLE_PILGRIM_ROUTES} from './temple-npc-motion.js?v=20261211-07';
+export {TEMPLE_PILGRIM_ROUTES} from './temple-npc-motion.js?v=20261218-07';
 
 const clothing={
   monk:{shirt:'#735039',trousers:'#604130',robe:true,label:'Tăng sĩ'},

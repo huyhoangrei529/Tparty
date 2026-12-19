@@ -1,5 +1,5 @@
 import {TEMPLE_CATEGORIES,TEMPLE_MERCHANDISE,isTempleGear,templePlantProduct} from './temple-merchandise.js?v=20261217-01';
-import {showTempleShopImage} from './temple-shop-images.js?v=20261217-02';
+import {showTempleShopImage} from './temple-shop-images.js?v=20261218-06';
 
 const currency=new Intl.NumberFormat('vi-VN');
 const money={copper:'Đồng',silver:'Bạc'};

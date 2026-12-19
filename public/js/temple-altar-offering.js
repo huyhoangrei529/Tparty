@@ -1,4 +1,4 @@
-import {TEMPLE_ALTAR_OFFERINGS} from './temple-layout.js?v=20261216-08';
+import {TEMPLE_ALTAR_OFFERINGS} from './temple-layout.js?v=20261218-07';
 import {ALTAR_OFFERING_CONTACT} from './temple-rules.js?v=20261215-01';
 
 const ease=(a,b,x)=>{

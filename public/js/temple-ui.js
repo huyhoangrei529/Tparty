@@ -1,18 +1,20 @@
+import {templeProduct} from './temple-merchandise.js?v=20261217-01';
 import * as T from 'three';
-import {TEMPLE_BEAT,TEMPLE_RHYTHM_MS,templeRitualTargets} from './temple-activities.js?v=20261216-08';
-import {TEMPLE_STATIONS,TEMPLE_POND,TEMPLE_GATE_X,templeIncenseSite,templeNearRibbon,templePondWalkway} from './temple-layout.js?v=20261218-02';
-import {createTempleAudio} from './temple-audio.js?v=20261217-02';
+import {cloudClearance} from './temple-ride.js?v=20261217-01';
+import {TEMPLE_BEAT,TEMPLE_RHYTHM_MS,templeRitualTargets} from './temple-activities.js?v=20261218-07';
+import {TEMPLE_STATIONS,TEMPLE_POND,TEMPLE_GATE_X,templeIncenseSite,templeNearRibbon,templePondWalkway} from './temple-layout.js?v=20261218-07';
+import {createTempleAudio} from './temple-audio.js?v=20261218-07';
 import {templePreferences} from './temple-preferences.js?v=20261216-01';
 import {showTempleSettings} from './temple-settings-ui.js?v=20261218-02';
-import {templeShop} from './temple-shop-ui.js?v=20261217-02';
-import {preloadTempleShopImages} from './temple-shop-images.js?v=20261217-02';
+import {templeShop} from './temple-shop-ui.js?v=20261218-06';
+import {preloadTempleShopImages,showTempleShopImage} from './temple-shop-images.js?v=20261218-06';
 import {TEMPLE_SWEEP_MS,TEMPLE_SHAKE_TARGET,templeFishingPhase,templeFishingZone,templeAdvanceFishing} from './temple-rules.js?v=20261216-01';
 
 const $=id=>document.getElementById(id);
 const storage={get(key){try{return JSON.parse(localStorage.getItem(key));}catch{return null;}},set(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{}}};
 const kinds={incense:'Thắp hương',bell:'Thỉnh chuông',rhythm:'Gõ mõ',ribbon:'Dải lụa cầu an',lotus:'Đèn hoa đăng',fortune:'Quẻ đầu năm'};
 const date=at=>new Intl.DateTimeFormat('vi-VN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Ho_Chi_Minh'}).format(at);
-const labels={INVALID_TEMPLE_NAME:'Tên không hợp lệ (2–20 ký tự).',TEMPLE_NAME_TAKEN:'Tên này đã có người sử dụng.',TEMPLE_POND_EDGE:'Hãy tiến gần mép hồ hơn.',TEMPLE_OCCUPIED:'Vị trí này đang có người.',TEMPLE_DISTANCE:'Hãy đứng gần vị trí thực hiện nghi thức.',TEMPLE_WISH:'Nhập lời cầu an từ 1 đến 120 ký tự.',
+const labels={INVALID_TEMPLE_NAME:'Tên không hợp lệ (2–20 ký tự).',TEMPLE_NAME_TAKEN:'Tên này đã có người sử dụng.',TEMPLE_POND_EDGE:'Hãy tiến gần mép hồ hơn.',TEMPLE_SHOES_REQUIRED:'Hãy tháo giày trước khi xuống mây.',TEMPLE_OCCUPIED:'Vị trí này đang có người.',TEMPLE_DISTANCE:'Hãy đứng gần vị trí thực hiện nghi thức.',TEMPLE_WISH:'Nhập lời cầu an từ 1 đến 120 ký tự.',
   TEMPLE_BUSY:'Hãy chờ thao tác hiện tại kết thúc.',TEMPLE_COOLDOWN:'Vị trí đang hồi. Hãy thử lại sau.',TEMPLE_SWEEP_FULL:'Đã có bốn người quét lá tại gốc đa này.',
   TEMPLE_NO_RIBBON:'Bạn chưa treo dải lụa cầu an.',TEMPLE_NO_SEED:'Bạn chưa có hạt giống đã chọn.',INSUFFICIENT_COINS:'Không đủ tiền.',
   TEMPLE_PLANT_LIMIT:'Bạn đã trồng đủ 3 cây trong ngày. Hãy quay lại vào ngày mai.',
@@ -89,7 +91,7 @@ export function mountTempleUi({socket,getWorld,getPlayerId,music,open,close,toas
       outfitId:'default',equippedItems:[],outfitStyle:'formal',templeRobe:true,templeRobeVariant:item.id}:appearance;
     const mount=item.kind==='cloud'?item.id:item.kind!=='cushion'&&world.local?.userData.templeRide?.end==null?
       world.local?.userData.templeRide?.id:null;
-    const weapon=item.kind==='weapon'?item.id:item.kind==='cushion'?null:appearance.templeWeapon;
+    const weapon=item.kind==='weapon'?item.id:appearance.templeWeapon;
     world.createAvatarPreview(stage,outfit,{interactive:true,cushion:item.kind==='cushion'?item:null,cloud:mount,weapon});
     robePreview=world.preview;
     const zoomIn=button('+',()=>robePreview?.zoom(1)),zoomOut=button('−',()=>robePreview?.zoom(-1));
@@ -129,7 +131,9 @@ export function mountTempleUi({socket,getWorld,getPlayerId,music,open,close,toas
     return active&&p&&templeNearRibbon(p.x,p.z)&&!localActivity()&&!getWorld()?.local?.userData.meditation;
   }
   const fishing=$('templeFishing'),fishStart=$('templeFishStart'),fishRound=$('templeFishRound');
-  const lanternStart=$('templeLanternStart');
+  const lanternStart=$('templeLanternStart'),ribbonStart=$('templeRibbonStart'),summon=$('templeSummonCloud');
+  let equippedCloud=null;
+  summon.onclick=()=>send({command:'summonCloud'});
   const fishFight=$('templeFishFight'),fishHook=$('templeFishHook'),fishHold=$('templeFishHold'),fishAgain=$('templeFishAgain');
   const fishStatus=$('templeFishStatus'),fishStop=$('templeFishStop');
   let fishToken=null;
@@ -144,6 +148,16 @@ export function mountTempleUi({socket,getWorld,getPlayerId,music,open,close,toas
   const releaseFishingKey=()=>holdFishing('keyboard',false);
   fishStart.onclick=()=>openActivity('pond-fishing');
   lanternStart.onclick=()=>openActivity('pond-lotus');
+
+ribbonStart.onclick=()=>{
+  if(!ribbonContext()||visible())return;
+  const p=getWorld().local.position;
+  const nearest=Object.entries(TEMPLE_STATIONS)
+    .filter(([id,spot])=>spot.kind==='ribbon')
+    .sort((a,b)=>Math.hypot(p.x-a[1].x,p.z-a[1].z)-Math.hypot(p.x-b[1].x,p.z-b[1].z))[0];
+
+  if(nearest)openActivity(nearest[0]);
+};
   fishHook.onclick=()=>{fishHook.blur();send({command:'fishHook'},null,true);};
   fishAgain.onclick=()=>{fishAgain.blur();send({command:'fishAgain'},null,true);};
   fishStop.onclick=()=>send({command:'cancel'},null,true);
@@ -163,13 +177,22 @@ export function mountTempleUi({socket,getWorld,getPlayerId,music,open,close,toas
     const enabled=active&&p&&!entry.open&&!visible();
     const idle=enabled&&!activity&&!world.local.userData.meditation&&!world.local.userData.action&&!world.blocksStandingMovement();
     const atPond=idle&&templePondWalkway(p);
+    const atRibbon=idle&&ribbonContext();
+    const ride=world?.local?.userData.templeRide;
+    const cloud=templeProduct(equippedCloud);
+    const canSummon=idle&&cloud&&(!ride||ride.end!=null&&t-ride.end>1000)&&!world.isBlocked(p.x,p.z,cloudClearance(cloud));
+    summon.hidden=!canSummon;
     const round=enabled&&activity?.kind==='fishing';
     const phase=round?templeFishingPhase(activity,t):null;
     if(phase!=='fight'||fishToken!==activity?.token){
       for(const source of holdSources)holdFishing(source,false);
     }
     fishToken=activity?.token;
-    fishing.hidden=!round&&!atPond;fishStart.hidden=!atPond;lanternStart.hidden=!atPond;fishRound.hidden=!round;
+    fishing.hidden=!round&&!atPond&&!atRibbon&&!canSummon;
+    fishStart.hidden=!atPond;
+    lanternStart.hidden=!atPond;
+    ribbonStart.hidden=!atRibbon;
+    fishRound.hidden=!round;
     if(!round)return;
     const status={cast:'Đang quăng phao…',wait:'Chờ cá cắn câu',nibble:'Phao đang nhấp. Đợi phao chìm hẳn.',
       bite:'Cá cắn câu! Giật cần ngay.',fight:'Kéo cá vào bờ',caught:'Đã câu được cá, đang thả về hồ…',
@@ -245,7 +268,7 @@ export function mountTempleUi({socket,getWorld,getPlayerId,music,open,close,toas
     audioReady=true;startAudio();
   }
   function enter({templeKey,templeName,templeEntered,player,room}){
-    active=true;name=player.name;if(!templeKey)progression={level:0,levelXp:0};updateVisitors(room.visitors);applySettings();
+    active=true;mailButton.classList.toggle('hidden',!templeKey);equippedCloud=player.templeEquippedCloud??null;name=player.name;if(!templeKey)progression={level:0,levelXp:0};updateVisitors(room.visitors);applySettings();
     preloadTempleShopImages();
     if(templeEntered){hud.hidden=false;toolbar.hidden=false;return;}
     const saved=templeKey?templeName:storage.get('an-lac-guest')?.name;
@@ -289,7 +312,7 @@ export function mountTempleUi({socket,getWorld,getPlayerId,music,open,close,toas
   };
   function resetConnection(){entryAttempt++;resetView();shop.reset();view='';wishes.clear();requestPending=false;cancelPending=false;inputPending=false;activeToken='';}
   function leave(){
-    if(!active)return;fishing.hidden=true;holdSources.clear();active=false;audioReady=false;resetConnection();
+    if(!active)return;mailButton.classList.add('hidden');fishing.hidden=true;holdSources.clear();active=false;audioReady=false;resetConnection();
     audio.stop();music.setZone(false,0);hud.hidden=true;toolbar.hidden=true;rhythm.hidden=true;$('templeTask').hidden=true;close('templeModal');
     entryState=null;if(entry.open)entry.close();
     getWorld()?.setTemplePreferences(null);
@@ -313,7 +336,38 @@ export function mountTempleUi({socket,getWorld,getPlayerId,music,open,close,toas
       portraitCache={signature,url};return url;
     }finally{world.disposeAvatarPreview();}
   }
+  const mailButton=$('templeMailboxBtn'),mailBadge=$('templeMailBadge');
+  function mailCount(count){mailBadge.hidden=!count;mailBadge.textContent=count||'';}
+  async function mailboxRequest(command,id){
+    const response=await fetch('/api/temple/mail',command?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({command,id})}:{cache:'no-store'});
+    if(!response.ok)throw Error('MAIL_FAILED');return response.json();
+  }
+  async function showMailbox(command,id){
+    try{
+      const data=await mailboxRequest(command,id);mailCount(data.attention);if(!active)return;
+      const container=node('div','','temple-mailbox'),buttons=node('div','','temple-buttons');
+      buttons.append(button('Nhận tất',()=>showMailbox('all')),button('Xóa thư đã đọc',()=>showMailbox('deleteRead')));container.append(buttons);
+      if(command==='all'||command==='deleteRead'||command==='claim')toast(command==='deleteRead'?'Đã xóa thư đủ điều kiện.':'Đã nhận phần thưởng khả dụng.');
+      if(id&&command==='read'){
+        const mail=data.items.find(e=>e.id===id);if(mail){
+          container.append(button('← Hòm thư',()=>showMailbox()),node('strong',mail.title),node('small',mail.sender+' · '+date(mail.at)),node('p',mail.content));
+          const reward=mail.reward??{};
+          for(const [key,name] of [['copper','Đồng'],['silver','Bạc'],['xp','XP']])if(reward[key])container.append(node('p',`${reward[key]} ${name}`));
+          for(const fruit of reward.fruits??[])container.append(node('p',`Quả ${fruit.fruitId} × ${fruit.quantity}`));
+          for(const item of reward.items??[]){const product=templeProduct(item.itemId),row=node('div','','temple-mail-item');if(product){const image=node('img');image.alt='';showTempleShopImage(image,product,0);row.append(image);}row.append(node('span',`${item.name??product?.name??item.itemId} × ${item.quantity}`));container.append(row);}
+          if(mail.claimedAt==null)container.append(button('Nhận phần thưởng',()=>showMailbox('claim',id),'temple-button primary'));
+          display('mailbox','Hòm thư',container);return;
+        }
+      }
+      const list=node('div');container.append(list);let shown=0;
+      const appendPage=()=>{for(const mail of data.items.slice(shown,shown+30)){const card=button(mail.title,()=>showMailbox('read',mail.id),'temple-mail-card');card.append(node('small',mail.sender+' · '+date(mail.at)+(mail.claimedAt==null?' · Có quà chưa nhận':' · Đã nhận')));if(!mail.readAt)card.classList.add('unread');list.append(card);}shown+=30;more.hidden=shown>=data.items.length;};
+      const more=button('Xem thêm',appendPage);container.append(more);appendPage();
+      if(!data.items.length)container.append(node('p','Chưa có thư.'));display('mailbox','Hòm thư',container);
+    }catch{toast('Không thể mở hòm thư. Vui lòng thử lại.');}
+  }
+  mailButton.onclick=()=>showMailbox();
   function updateProgress(state){
+    if(state)mailCount(state.mailAttention??0);
     if(state&&Number.isFinite(state.level))progression={level:state.level,levelXp:state.levelXp};
     const current=getWorld()?.local?.userData.name??name;
     const text='Cấp '+progression.level+' - '+new Intl.NumberFormat('vi-VN').format(progression.levelXp??0)+' XP';
@@ -621,5 +675,5 @@ export function mountTempleUi({socket,getWorld,getPlayerId,music,open,close,toas
   };
   return {visit,enter,leave,resetConnection,prepareEntry,startEntryMusic,updateVisitors,updateProgress,openActivity,tapRhythm,beat,completed,play,stopSound:audio.stopToken,startAudio,handleKey,releaseFishingKey,touchActivity,ribbonContext,ritualContext,stationAvailable,
     isEntryOpen:()=>entry.open,openSettings,openShop:shop.open,openWardrobe:()=>shop.open(null,null,true),
-    updateInventory:shop.updateInventory,updateGear:shop.updateGear};
+    updateInventory:shop.updateInventory,updateGear:state=>{equippedCloud=state.gear?.cloud??null;shop.updateGear(state);}};
 }

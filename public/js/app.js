@@ -1,13 +1,13 @@
 import {attachDash} from './dash-player.js';
 import {loadVimeoPlayer} from './vimeo-player.js';
-import {World3D} from './scene3d.js?v=20261218-03';
+import {World3D} from './scene3d.js?v=20261218-07';
 import {meditationAudioInside,nearestMeditationCushion,meditationBlocked,meditationOccupantBlocked,
   MEDITATION_ENTRY,MEDITATION_STEP_X,isMeditationCinemaPreset,meditationFootwearReady,meditationWheelchairBlocked} from './meditation-layout.js?v=20261207-04';
 import {MeditationMusic} from './meditation-music.js?v=20261213-01';
 import {canRetrieveMeditationShoes} from './meditation-footwear.js?v=20261207-04';
 import {meditationPhase,findProstrationCushion} from './meditation-session.js?v=20261216-01';
-import {TEMPLE_ID,TEMPLE_STEP,TEMPLE_STATIONS,templeProstrationLayout,templeOutdoorWorship,templePad,templeNearby,templeInHall} from './temple-layout.js?v=20261218-02';
-import {mountTempleUi} from './temple-ui.js?v=20261218-03';
+import {TEMPLE_ID,TEMPLE_STEP,TEMPLE_STATIONS,templeProstrationLayout,templeOutdoorWorship,templePad,templeNearby,templeInHall} from './temple-layout.js?v=20261218-07';
+import {mountTempleUi} from './temple-ui.js?v=20261218-07';
 import {mountMobileControls} from './touch-controls.js?v=20261216-04';
 import {inIcu,ICU_CONDITIONS} from './t1-icu-layout.js';
 import {CHEST_FADE,POSTURE_ACTIONS,postureTarget,postureBusy} from './character-postures.js';
@@ -16,12 +16,12 @@ import {isValidVideoId,shouldTransmitMovement,liveChatForMedia,normalizeSeatId,r
 import {detectMediaSource,playbackCapabilities} from './media-sources.js?v=20261127-02';
 import {drawPlaybackCurrent,playbackError} from './playback-ui.js?v=20261207-06';
 import {ui,icon,control,thumbnail,mediaLabel,queueVoteLabel,createCinemaQueue,createCinemaPoll} from './cinema-panels.js?v=20261207-06';
-import {createModerationUi} from './moderation-ui.js?v=20261210-02';
+import {createModerationUi} from './moderation-ui.js?v=20261218-07';
 import {T1_CINEMA_ID,isT1Action,t1CinemaSettings,t1ActionEnabled} from './t1-cinema.js';
 import {EVENT_TIME_ZONE,CHAIR_COLLISION_RADIUS} from './event-items.js?v=20261128-01';
 import {applyHlsVideoQuality} from './video-quality.js';
 import {effectRank,BURSTS} from './cinema-effects.js?v=1';
-import {mountMissionUi} from './mission-ui.js?v=20261216-07';
+import {mountMissionUi} from './mission-ui.js?v=20261218-07';
 const $=id=>document.getElementById(id), socket=io({autoConnect:false});
 let homepageActive=location.pathname==='/trang-chu',homepageLeaving=false,missionSession=0,missionUpdatedAt=0;
 const missionUi=mountMissionUi($('missionModal'),{refresh:refreshMissions,claim:claimMilestone});
@@ -940,8 +940,8 @@ for(const [id,view,open] of [
 };
 $('templeHideToolbar').onclick=()=>{
   if(activeFunctionalPanel)hideFunctionalPanel(activeFunctionalPanel);
-  $('app').classList.add('temple-toolbar-hidden');
-  $('restoreFunctions').classList.remove('hidden');
+  $('app').classList.toggle('temple-toolbar-hidden');
+  $('restoreFunctions').classList.add('hidden');
   world.focusControls();
 };
 socket.on('temple:npcs',frame=>{if(currentRoom===TEMPLE_ID)world.temple?.syncNpcs(frame);});
@@ -2282,7 +2282,10 @@ window.addEventListener('keydown',e=>{
   if(currentRoom===TEMPLE_ID&&!e.repeat&&['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){
     world.onTempleManualMove();
   }
-  if(!e.repeat&&(['KeyE','KeyQ','KeyR'].includes(e.code)||currentRoom===TEMPLE_ID&&['KeyT','KeyB'].includes(e.code)))performGameInteraction(e.code.slice(-1));
+  if(!e.repeat&&(['KeyE','KeyQ','KeyR'].includes(e.code)||currentRoom===TEMPLE_ID&&['KeyT','KeyB'].includes(e.code))){
+  e.preventDefault();
+  performGameInteraction(e.code.slice(-1));
+}
 });
 $('seatsBtn').onclick=()=>{renderSeats();refreshSeatSelectionSummary();toggleFunctionalPanel('seatMap');};
 $('closeSeatMap').onclick=()=>hideFunctionalPanel('seatMap');
@@ -2966,7 +2969,7 @@ function contextualAction(){
     const id=templeNearby(world.local.position,{...world.meditationOccupancy,...world.temple?.stations},'fishing',playerId,
       (id,spot)=>spot.kind!=='sweep'||templeUi.stationAvailable(id));
     if(!id)return null;
-    if(TEMPLE_STATIONS[id]?.kind==='lotus')return null;
+    if(['lotus','ribbon'].includes(TEMPLE_STATIONS[id]?.kind))return null;
     if(id==='incense'||id.startsWith('hallIncense'))return null;
     const pad=templePad(id);
     if(pad)return pad.outdoor||meditationFootwearReady(u.meditationFootwear,u.avatarAppearance)?{action:'meditationSit',id}:null;
@@ -3007,18 +3010,18 @@ function contextualAction(){
   if(u.eventFlag&&!u.seated&&!world.seatPath&&!world.seatAction&&!u.action)return {action:'wave'};
   return null;
 }
-const contextualLabels={...Object.fromEntries(Object.entries(TEMPLE_STATIONS).filter(([,p])=>p.kind!=='fishing').map(([id,p])=>['temple-'+id,[p.label,'action-floor','E']])),
-  templeStop:['Dừng nghi thức','action-stand','Q'],templeRhythmStart:['Gõ mõ tụng kinh','action-floor','E'],seat:['Ngồi trên ghế','icon-context-seat'],sit:['Ngồi xe lăn','icon-event-wheelchair'],
-  exit:['Rời xe lăn','icon-event-wheelchair'],wave:['Vẫy cờ','icon-event-flag'],oxygen:['Sử dụng bình oxy','icon-oxygen-cylinder'],
-  doorOpen:['Mở cửa','icon-t1-door-open','E'],doorClose:['Đóng cửa','icon-t1-door-close','Q'],
-  icuCurtainOpen:['Mở rèm','icon-t1-door-open','E'],icuCurtainClose:['Kéo rèm','icon-t1-door-close','E'],
-  icuSupplyOpen:['Mở ngăn thiết bị','icon-t1-door-open','E'],icuSupplyClose:['Đóng ngăn thiết bị','icon-t1-door-close','E'],
-  icuReserve:['Nằm trên giường','icon-icu-bed','E'],icuLeave:['Rời giường','icon-icu-bed','Q'],
-  meditationSit:['Ngồi xuống','action-floor','E'],meditationStart:['Ngồi thiền','action-floor','E'],
-  meditationStop:['Ngừng thiền','action-stand','Q'],woodenFishStart:['Gõ mõ','action-floor','E'],
-  prostrationResume:['Lạy Phật','action-floor','E'],prostrationStop:['Ngừng lạy Phật','action-stand','Q'],
-  woodenFishStop:['Dừng gõ mõ','action-stand','Q'],
-  meditationShoes:['Mang lại giày dép','action-stand','E']};
+const contextualLabels={...Object.fromEntries(Object.entries(TEMPLE_STATIONS).filter(([,p])=>p.kind!=='fishing').map(([id,p])=>['temple-'+id,[p.label,'E']])),
+  templeStop:['Dừng nghi thức','Q'],templeRhythmStart:['Gõ mõ tụng kinh','E'],seat:['Ngồi trên ghế','E'],sit:['Ngồi xe lăn','E'],
+  exit:['Rời xe lăn','E'],wave:['Vẫy cờ','E'],oxygen:['Sử dụng bình oxy','E'],
+  doorOpen:['Mở cửa','E'],doorClose:['Đóng cửa','Q'],
+  icuCurtainOpen:['Mở rèm','E'],icuCurtainClose:['Kéo rèm','E'],
+  icuSupplyOpen:['Mở ngăn thiết bị','E'],icuSupplyClose:['Đóng ngăn thiết bị','E'],
+  icuReserve:['Nằm trên giường','E'],icuLeave:['Rời giường','Q'],
+  meditationSit:['Ngồi xuống','E'],meditationStart:['Ngồi thiền','E'],
+  meditationStop:['Ngừng thiền','Q'],woodenFishStart:['Gõ mõ','E'],
+  prostrationResume:['Lạy Phật','E'],prostrationStop:['Ngừng lạy Phật','Q'],
+  woodenFishStop:['Dừng gõ mõ','Q'],
+  meditationShoes:['Mang lại giày dép','E']};
 let icuPending=false;
 function inLocalIcu(){
   const position=world?.local?.position;
@@ -3152,19 +3155,18 @@ function refreshContextPrompt(context=contextualAction()){
   const prompt=$('sitPrompt'),label=contextualLabels[context?.action];
   prompt.classList.toggle('hidden',!label);
   if(!label||prompt.dataset.action===context.action&&prompt.dataset.contextId===(context.id??''))return;
-  const [text,icon,key='E']=label;
+  const [text,key='E']=label;
   prompt.dataset.action=context.action;
   prompt.dataset.contextId=context.id??'';
   prompt.setAttribute('aria-keyshortcuts',key);
   prompt.querySelector('kbd').textContent=key;
   $('contextPromptLabel').textContent=context.action==='templeStop'?templeUi.touchActivity()?.exit?.label??'Đang kết thúc':text;
-  $('contextPromptIcon').setAttribute('href','#'+icon);
 }
 function handleContextInteraction(key){
   world.cancelTapNavigation();
   const context=contextualAction();
   if(world.local?.userData.meditation){
-    controlSeatedMeditation(key??contextualLabels[context?.action]?.[2]);return true;
+    controlSeatedMeditation(key??contextualLabels[context?.action]?.[1]);return true;
   }
   if(!context)return false;
   if(context.action==='templeStop'){
@@ -3320,7 +3322,6 @@ function refreshOxygenControls(){
   const state=ownedOxygen(),breathing=oxygenBreathing(state);
   $('oxygenControls').classList.toggle('hidden',!state);
   $('oxygenBreathing').querySelector('span').textContent=breathing?'Tạm dừng':'Hít oxy';
-  $('oxygenBreathingIcon').setAttribute('href',breathing?'#icon-oxygen-pause':'#icon-oxygen-cylinder');
   const stable=breathing||['carrying','seatedResting','proneResting'].includes(state?.phase);
   $('oxygenBreathing').disabled=!stable||oxygenPending||!!state?.pending;
   $('oxygenReturn').disabled=(!stable&&!['returning','proneRecovery'].includes(state?.phase))||oxygenPending||!!state?.pending;
@@ -3348,13 +3349,13 @@ function readTouchState(context=contextualAction()){
   const contextKey=[context?.action,context?.id].join(':');
   if(local?.meditation){
     const idle=meditationPhase(local.meditation,world.postureTime())==='idle';
-    const interact=contextLabel?.[2]==='E'?{label:contextLabel[0],plain:true}:null;
-    const exit=idle?{label:'Đứng dậy',plain:true}:contextLabel?.[2]==='Q'?{label:contextLabel[0],plain:true}:null;
+    const interact=contextLabel?.[1]==='E'?{label:contextLabel[0],plain:true}:null;
+    const exit=idle?{label:'Đứng dậy',plain:true}:contextLabel?.[1]==='Q'?{label:contextLabel[0],plain:true}:null;
     return {interact,exit,hideInactive:true};
   }
   let interact=null,exit=null;
   const templeStationAvailable=!context?.action.startsWith('temple-')||templeUi.stationAvailable(context.id);
-  if(contextLabel&&contextLabel[2]!=='Q'&&context.action!=='exit'&&templeStationAvailable){
+  if(contextLabel&&contextLabel[1]!=='Q'&&context.action!=='exit'&&templeStationAvailable){
     const label=cinema?({seat:'Ngồi xuống',oxygen:'Cầm bình oxy'}[context.action]??contextLabel[0]):contextLabel[0];
     interact={label,key:contextKey,plain:cinema||context.action==='meditationSit'||context.action.startsWith('temple-')};
   }
@@ -3362,7 +3363,7 @@ function readTouchState(context=contextualAction()){
   if(postureExit)exit={label:postureExit.stand?'Đứng dậy':'Dừng ôm ngực',disabled:postureExit.disabled};
   else if(context?.action==='exit')exit={label:'Rời xe lăn'};
   else if(world.localSeat||world.localBench||world.seatAction)exit={label:'Đứng dậy'};
-  else if(contextLabel?.[2]==='Q')exit={label:contextLabel[0]};
+  else if(contextLabel?.[1]==='Q')exit={label:contextLabel[0]};
   if(cinema){
     if(exit)exit=exit.disabled||world.seatAction?null:{...exit,plain:true,key:contextKey};
     if(exit||world.seatAction||world.seatPath||doorInteractionPending||icuPending||oxygenPending)interact=null;
@@ -3415,7 +3416,6 @@ setInterval(()=>{
   postureButton.disabled=Boolean(!meditationIdle&&postureExit?.disabled);
   const standing=meditationIdle||postureExit?.stand;
   postureButton.querySelector('span').textContent=standing?'Đứng dậy':'Dừng ôm ngực';
-  postureButton.querySelector('use').setAttribute('href',standing?'#action-stand':'#action-chest');
   const context=contextualAction();
   $('prostrationPrompt').classList.toggle('hidden',!hasProstrationTarget());
   const templeRitual=currentRoom===TEMPLE_ID?templeUi.ritualContext():null;

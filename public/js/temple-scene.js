@@ -1,19 +1,19 @@
 import * as T from 'three';
-import {buildTempleArchitecture,templeBatch,setTempleInstance,templeCanvas,templeNoise,templeMesh} from './temple-architecture.js?v=20261216-08';
+import {buildTempleArchitecture,templeBatch,setTempleInstance,templeCanvas,templeNoise,templeMesh} from './temple-architecture.js?v=20261218-07';
 import {TEMPLE_ALTAR_OFFERINGS,TEMPLE_BELL,TEMPLE_BANYAN,TEMPLE_POND,TEMPLE_TREE,TEMPLE_INCENSE,TEMPLE_STATIONS,TEMPLE_GATE_COLUMNS,TEMPLE_GATE_X,
-  TEMPLE_HALL,TEMPLE_GARDEN_TREES,templeIncenseSite,templeOfferingBlocked,templeIncenseReserved} from './temple-layout.js?v=20261218-02';
-import {buildTemplePilgrims} from './temple-pilgrims.js?v=20261214-02';
-import {sampleTempleAction,templeBellAngle,templeKneelingPrayer} from './temple-activities.js?v=20261216-08';
-import {buildTempleActivityView,templeEquipmentPose} from './temple-activity-view.js?v=20261218-03';
-import {sampleTemplePerformance} from './temple-performance.js?v=20261216-08';
+  TEMPLE_HALL,TEMPLE_GARDEN_TREES,templeIncenseSite,templeOfferingBlocked,templeIncenseReserved} from './temple-layout.js?v=20261218-07';
+import {buildTemplePilgrims} from './temple-pilgrims.js?v=20261218-07';
+import {sampleTempleAction,templeBellAngle,templeKneelingPrayer} from './temple-activities.js?v=20261218-07';
+import {buildTempleActivityView,templeEquipmentPose} from './temple-activity-view.js?v=20261218-07';
+import {sampleTemplePerformance} from './temple-performance.js?v=20261218-07';
 import {TEMPLE_BELL_IMPACT} from './temple-rules.js?v=20261216-01';
 import {sampleTempleAtmosphere} from './temple-atmosphere.js?v=20261213-01';
 import {buildTempleSky} from './temple-sky.js?v=20261213-01';
-import {makeFloatingLantern,makeTempleProduct} from './temple-merch-models.js?v=20261216-08';
+import {makeFloatingLantern,makeTempleProduct} from './temple-merch-models.js?v=20261218-06';
 import {templeProduct} from './temple-merchandise.js?v=20261216-08';
 import {sampleAltarOffering} from './temple-altar-offering.js?v=20261215-02';
-import {sampleFloatingTempleLantern,sampleTempleLanternPlacement} from './temple-lantern.js?v=20261218-02';
-import {buildTempleCushionSparks,occupiedPremiumCushion} from './temple-cushion-sparks.js?v=20261216-08';
+import {sampleFloatingTempleLantern,sampleTempleLanternPlacement} from './temple-lantern.js?v=20261218-07';
+import {buildTempleCushionSparks,occupiedPremiumCushion} from './temple-cushion-sparks.js?v=20261218-07';
 
 const palettes=[
   [-15,'#14243e','#040b25','#18243e','#111a2d','#c5d5f0','#182239'],
@@ -124,6 +124,23 @@ export function buildTempleScene(world,roundedBoxGeometry){
   const glowGeometry=new T.PlaneGeometry(1,1);
   const glowMaterial=new T.MeshBasicMaterial({color:'#ffe28b',transparent:true,opacity:.17,depthWrite:false,blending:T.AdditiveBlending});
   let lanterns=[],reflections,lanternCapacity=0;
+  const pondLabels=new Map();
+  function updatePondNames(now){
+    const observer=world.local?.position;if(!observer)return;
+    const candidates=[];
+    for(const item of state.lanterns??[]){const pos=sampleFloatingTempleLantern(item,now);if(pos&&item.characterName)candidates.push({id:'lantern:'+item.id,name:item.characterName,pos});}
+    for(const item of state.releasedFish??[]){const pos=architecture.koi.positions?.[item.fishIndex];if(pos&&item.characterName)candidates.push({id:'fish:'+item.fishIndex,name:item.characterName,pos});}
+    const nearby=candidates.map(item=>({...item,distance:Math.hypot(item.pos.x-observer.x,item.pos.z-observer.z)})).filter(item=>item.distance<9).sort((a,b)=>a.distance-b.distance).slice(0,24),visible=new Set();
+    for(const item of nearby){
+      visible.add(item.id);let label=pondLabels.get(item.id);
+      if(label?.name!==item.name){if(label){label.sprite.removeFromParent();label.sprite.material.map.dispose();label.sprite.material.dispose();}
+        const canvas=document.createElement('canvas');canvas.width=256;canvas.height=64;const ctx=canvas.getContext('2d');ctx.fillStyle='rgba(38,29,15,.82)';ctx.beginPath();ctx.roundRect(3,6,250,52,20);ctx.fill();ctx.font='bold 25px sans-serif';ctx.fillStyle='#fff0be';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(item.name,128,33,235);
+        const sprite=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false}));sprite.name='temple-pond-name-label';sprite.scale.set(1.5,.375,1);root.add(sprite);label={sprite,name:item.name};pondLabels.set(item.id,label);
+      }
+      label.sprite.position.set(item.pos.x,Math.max(TEMPLE_POND.waterY,item.pos.y)+.34,item.pos.z);label.sprite.material.opacity=1-T.MathUtils.smoothstep(item.distance,6,9);
+    }
+    for(const [id,label] of pondLabels)if(!visible.has(id)){label.sprite.removeFromParent();label.sprite.material.map.dispose();label.sprite.material.dispose();pondLabels.delete(id);}
+  }
   function renderLanterns(now){
     const positions=[];
     for(const record of state.lanterns??[]){
@@ -275,7 +292,7 @@ export function buildTempleScene(world,roundedBoxGeometry){
     updateSky(now,level);
     const light=atmosphere.night;
     architecture.koi.update(seconds,camera,light,lightweight,caught);
-    renderLanterns(now);
+    renderLanterns(now);updatePondNames(now);
     architecture.animateAltar(now,camera,renderAltarOfferings(now));
     const seated=[];
     for(const [pad,owner] of Object.entries(world.meditationOccupancy??{})){

@@ -3,22 +3,22 @@ import {TEMPLE_GATE_X,TEMPLE_GATE_COLUMNS,TEMPLE_GATE_LIFT,TEMPLE_GATE_COLUMN_HE
   TEMPLE_OFFERING_CARPETS,
   TEMPLE_ALTARS,TEMPLE_GALLERIES,TEMPLE_GALLERY_LINKS,TEMPLE_ROOF_CORNER_LANTERNS,templeGalleryRoof,templeGalleryColumns,templePavilionRoofs,TEMPLE_HALL_ROOFS,TEMPLE_PAVILION_ROOF,templeRoofHeight,TEMPLE_FISH,TEMPLE_INCENSE,TEMPLE_TREE,TEMPLE_POND,TEMPLE_BELL,TEMPLE_BOUNDS,TEMPLE_HALL_BAYS,
   TEMPLE_STAIR_WIDTH,TEMPLE_STAIR_DEPTH,TEMPLE_RAILS,TEMPLE_COLUMN_LINES,TEMPLE_SHOE_LINE,
-  TEMPLE_PATH_LIGHTS,TEMPLE_COURTS,TEMPLE_COURT_AISLE,TEMPLE_PAVILIONS,templePavilionRails,TEMPLE_OUTDOOR_PADS,TEMPLE_CUSHION,TEMPLE_COURT_CUSHION,TEMPLE_RIBBON_SLOTS,TEMPLE_DECOR_RIBBONS} from './temple-layout.js?v=20261216-08';
-import {buildTemplePaving,buildTemplePerimeter} from './temple-courtyard.js?v=20261212-02';
-import {buildTempleMonuments} from './temple-monuments.js?v=20261212-01';
-import {buildTemplePond} from './temple-pond.js?v=20261214-01';
-import {makeTempleCushion} from './temple-merch-models.js?v=20261216-08';
-import {TEMPLE_POND_LILIES} from './temple-lantern.js';
+  TEMPLE_PATH_LIGHTS,TEMPLE_COURTS,TEMPLE_COURT_AISLE,TEMPLE_PAVILIONS,templePavilionRails,TEMPLE_OUTDOOR_PADS,TEMPLE_CUSHION,TEMPLE_COURT_CUSHION,TEMPLE_RIBBON_SLOTS,TEMPLE_DECOR_RIBBONS} from './temple-layout.js?v=20261218-07';
+import {buildTemplePaving,buildTemplePerimeter} from './temple-courtyard.js?v=20261218-07';
+import {buildTempleMonuments} from './temple-monuments.js?v=20261218-07';
+import {buildTemplePond} from './temple-pond.js?v=20261218-07';
+import {makeTempleCushion} from './temple-merch-models.js?v=20261218-06';
+import {TEMPLE_POND_LILIES} from './temple-lantern.js?v=20261218-07';
 import {templeProduct} from './temple-merchandise.js?v=20261216-08';
 import {templeCushionSkin,templeCushionStyles} from './temple-cushion-skins.js?v=20261215-04';
 import {mergeGeometries} from '/vendor-addons/utils/BufferGeometryUtils.js';
-import {buildTempleGardens} from './temple-gardens.js?v=20261216-08';
+import {buildTempleGardens} from './temple-gardens.js?v=20261218-07';
 import {addMeditationPaintings} from './meditation-paintings.js?v=20261211-06';
 import {addMeditationAltar} from './meditation-altar.js?v=20261215-02';
 import {MEDITATION_FLOOR} from './meditation-layout.js?v=20261207-04';
-import {addMokugyo} from './meditation-mokugyo.js?v=20261211-04';
+import {addMokugyo} from './meditation-mokugyo.js?v=20261218-06';
 import {addHangingLanterns} from './meditation-lanterns.js?v=20261207-02';
-import {buildTempleGroundDetail} from './temple-ground-detail.js?v=20261212-02';
+import {buildTempleGroundDetail} from './temple-ground-detail.js?v=20261218-07';
 
 const pi=Math.PI;
 const terracotta=['#774334','#8d4d3b','#9e6047','#8f563e','#6b3d35','#aa6247'];

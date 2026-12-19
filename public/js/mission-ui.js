@@ -1,5 +1,5 @@
 import {ui,icon} from './cinema-panels.js?v=20261207-06';
-import {templeThumbnailUrl} from './temple-shop-images.js?v=20261216-08';
+import {templeThumbnailUrl} from './temple-shop-images.js?v=20261218-06';
 
 const number=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:2});
 const currencies={copper:'Đồng',silver:'Bạc'};
@@ -76,9 +76,9 @@ details.append(reward);
       bar.setAttribute('aria-label','Tiến độ '+mission.name);details.append(bar);
     }
     if(mission.period)details.append(ui('small','Kỳ '+mission.period,'mission-counter'));
-    const status=mission.claimed?'Đã nhận thưởng':mission.completed?'Hoàn thành':progress?'Đang thực hiện':'Chưa hoàn thành';
+    const status=mission.claimed?'Đã nhận thưởng':mission.transferred?'Trong hòm thư':mission.completed?'Hoàn thành':progress?'Đang thực hiện':'Chưa hoàn thành';
     details.append(ui('small',status,'mission-counter'));
-    if(mission.completed&&!mission.claimed)details.append(claimButton(mission.claimId));
+    if(mission.completed&&!mission.claimed&&!mission.transferred)details.append(claimButton(mission.claimId));
     row.append(mark,details);return row;
   }
   function paint(){

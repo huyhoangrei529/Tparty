@@ -23,6 +23,15 @@ export function templePondEdge(point,kind){
   if(distance<TEMPLE_POND.radius+.31||distance>TEMPLE_POND.radius+(kind==='lotus'?.94:1.75)||templeBlocked(point.x,point.z))return null;
   return {x:point.x,z:point.z,face:Math.atan2(-dx,-dz),kind,radius:.12};
 }
+export function templeLanternEdge(point){
+  if(!templePondWalkway(point))return null;
+  const a=Math.atan2(point.z-TEMPLE_POND.z,point.x-TEMPLE_POND.x),r=TEMPLE_POND.radius+.49;
+  for(const offset of [0,.035,-.035,.075,-.075,.13,-.13]){
+    const x=TEMPLE_POND.x+r*Math.cos(a+offset),z=TEMPLE_POND.z+r*Math.sin(a+offset);
+    const spot=templePondEdge({x,z},'lotus');if(spot)return spot;
+  }
+  return null;
+}
 export const TEMPLE_GATE_X=TEMPLE_POND.x+ringRadius+TEMPLE_PATHS.gate;
 export const TEMPLE_GATE_LIFT=2;
 export const TEMPLE_GATE_COLUMN_HEIGHTS={outer:5.20,inner:7.18};
@@ -72,7 +81,7 @@ export const TEMPLE_BANYANS=[TEMPLE_BANYAN,{id:'sweep-guanyin',x:-102,z:63.5,rad
   {id:'sweep-drum',x:-7.8,z:-36.7,radius:2.51,trunkHeight:13.1,seed:98,noAerialRoots:true},
   {id:'sweep-front-left',x:51.8,z:64.9,radius:5.05,trunkHeight:24.5,seed:149},
   {id:'sweep-front-right',x:51.8,z:-64.9,radius:4.9,trunkHeight:24.0,seed:178}].map(t=>t===TEMPLE_BANYAN?t:{...t,type:TEMPLE_TREE_TYPES.banyan});
-export const TEMPLE_STONE_LAMP_HEIGHT=2,TEMPLE_STONE_LAMP_SCALE=.84,TEMPLE_STONE_LAMP_RADIUS=.46;
+export const TEMPLE_STONE_LAMP_HEIGHT=1,TEMPLE_STONE_LAMP_SCALE=.84,TEMPLE_STONE_LAMP_RADIUS=.46;
 export const templePlatformLampPosts=site=>Array.from({length:8},(_,i)=>{
   const a=(i+.5)*Math.PI/4,r=site.platformRadius-.52;
   return {x:site.x+Math.sin(a)*r,z:site.z+Math.cos(a)*r,radius:TEMPLE_STONE_LAMP_RADIUS};
@@ -478,6 +487,13 @@ export function templeIncenseReserved(x,z,r,owner,ignore,from){
     const p=TEMPLE_OUTDOOR_INCENSE[key],distance=Math.hypot(x-p.x,z-p.z);
     return distance<r+.35&&(!from||distance<Math.hypot(from.x-p.x,from.z-p.z)-.0001);
   });
+}
+export function templeWeaponPlacement(origin,heading,occupancy,owner){
+  for(const radius of [1.02,1.22,1.42,1.65])for(const turn of [Math.PI/2,-Math.PI/2,Math.PI,0,Math.PI*.75,-Math.PI*.75]){
+    const x=origin.x+Math.sin(heading+turn)*radius,z=origin.z+Math.cos(heading+turn)*radius;
+    if(!templeBlocked(x,z,.29)&&!templeReserved(x,z,.29,occupancy,owner))return {x,z,y:templeGround(x,z)};
+  }
+  return null;
 }
 export function templePondReserved(x,z,r,actions,ignore,from){
   for(const [id,action] of actions??[]){

@@ -5,7 +5,7 @@ import {templeSparkAge,templeSparkFade} from './temple-spark-motion.js?v=2026121
 
 const tau=Math.PI*2;
 const cloudVolumes=new Map();
-const premiumColors=['#d53350','#7a49cd','#2da984','#258fce','#df56a6'];
+const premiumColors=['#d55066','#8765c6','#46af98','#459cd8','#d871a5'];
 const gold='#efc35e';
 const vector=point=>new T.Vector3(...point);
 const metal=(color,metalness=.67,roughness=.27)=>new T.MeshStandardMaterial({color,metalness,roughness});
@@ -243,11 +243,27 @@ export function buildTempleCloud(item){
   const color=new T.Color(item.color),highlight=new T.Color(item.accent);
   const palette=tier===2?premiumColors.map(value=>new T.Color(value)):[color];
   const radius=[.63,.80,1.04][tier];
-  const stone=new T.MeshStandardMaterial({vertexColors:true,color:0xffffff,roughness:.87,emissive:item.accent,emissiveIntensity:tier===2?.065:.17});
+  const stone=new T.MeshStandardMaterial({vertexColors:true,color:0xffffff,roughness:1,transparent:true,opacity:.89,depthWrite:true,emissive:item.accent,emissiveIntensity:.22});
+  stone.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`float rim=abs(dot(normalize(normal),normalize(vViewPosition))); diffuseColor.a*=mix(.42,1.,smoothstep(0.,.65,rim)); outgoingLight=mix(outgoingLight,diffuseColor.rgb,.38);
+#include <opaque_fragment>`);
+  };
   const core=cloudVolume(tier,radius,stone);
   tintCloud(core,palette,highlight);
   const volume=mesh(root,core,stone);
   const layers=new T.Group();layers.name='cloud-formations';root.add(layers);
+  const puffGeometry=new T.SphereGeometry(1,18,12);
+  const puffCount=[6,11,17][tier];
+  for(let i=0;i<puffCount;i++){
+    const a=i*tau/puffCount,rad=radius*(.79+.12*Math.sin(i*4.7)),size=radius*(.27+.055*Math.sin(i*3.1));
+    const hue=palette[i%palette.length].clone().lerp(highlight,.46);
+    const m=new T.MeshStandardMaterial({color:hue,roughness:1,transparent:true,opacity:.43,depthWrite:false,emissive:hue,emissiveIntensity:.28});
+    m.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`float rim=abs(dot(normalize(normal),normalize(vViewPosition))); diffuseColor.a*=smoothstep(0.,.85,rim); outgoingLight=mix(outgoingLight,diffuseColor.rgb,.45);
+#include <opaque_fragment>`);};
+    const puff=mesh(layers,puffGeometry,m,Math.cos(a)*rad,.17+.045*Math.sin(i*2),Math.sin(a)*rad*.72);
+    puff.scale.set(size,.13+size*.24,size*.88);puff.userData.restY=puff.position.y;puff.userData.puffScale=puff.scale.toArray();puff.userData.restPosition=puff.position.toArray();
+    puff.renderOrder=2;
+  }
   const curls=[1,4,8][tier];
   for(let i=0;i<curls;i++){
     const a=i*tau/curls,points=Array.from({length:13},(_,j)=>{
@@ -255,7 +271,7 @@ export function buildTempleCloud(item){
       return [Math.cos(phase)*r,.16+.053*Math.sin(Math.PI*f),Math.sin(phase)*r*.70];
     });
     const hue=palette[i%palette.length].clone().lerp(highlight,.55);
-    wire(layers,points,.016+tier*.003,effect(hue,.43),24).userData.restY=0;
+    wire(layers,points,.016+tier*.003,effect(hue,.20),24).userData.restY=0;
   }
   const ray=new T.Raycaster(new T.Vector3(0,1,0),new T.Vector3(0,-1,0));
   root.userData.surface=ray.intersectObject(volume,false)[0]?.point.y??.43;
@@ -305,11 +321,19 @@ particleMaterial.onBeforeCompile=shader=>{
     .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb*.55, mix(diffuseColor.rgb,vec3(1.),.60),vFacet); diffuseColor.a*=vSparkAlpha;');
 };
 const dummy=new T.Object3D();
-const waveShape=new T.RingGeometry(.94,1,48).rotateX(-Math.PI/2);
+const waveShape=new T.RingGeometry(.86,1,64).rotateX(-Math.PI/2);
+function waveMaterial(color){
+  const material=effect(color,0);
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader='varying float waveRadius;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwaveRadius=length(position.xz);');
+    shader.fragmentShader='varying float waveRadius;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.a*=smoothstep(.86,.90,waveRadius)*(1.-smoothstep(.96,1.,waveRadius));');
+  };
+  return material;
+}
 
 export function gearEffects(root,item,{halo=false}={}){
   const cloud=item.kind==='cloud',tier=item.tier??0,gem=cloud&&tier>0;
-  const colors=cloud?(tier===2?premiumColors:[item.accent]):item.kind==='weapon'?['#f0b64a','#ffe9a0']:[item.accent];
+  const colors=cloud?(tier===2?premiumColors:[new T.Color(item.color).lerp(new T.Color(item.accent),.40)]):item.kind==='weapon'?['#f0b64a','#ffe9a0']:[item.accent];
   const count=cloud?[5,13,24][tier]:halo?9:11;
   const geometry=(gem?gemstoneShape:sparkleShape).clone(),alpha=new T.InstancedBufferAttribute(new Float32Array(count),1);
   geometry.setAttribute('sparkAlpha',alpha);
@@ -317,11 +341,11 @@ export function gearEffects(root,item,{halo=false}={}){
   sparks.frustumCulled=false;root.add(sparks);
   for(let i=0;i<count;i++)sparks.setColorAt(i,new T.Color(colors[i%colors.length]));
   if(cloud){
-    for(let i=0;i<[0,3,5][tier];i++)waves.push(mesh(root,waveShape,effect(colors[i%colors.length],0),0,-.026-i*.008));
+    for(let i=0;i<[0,3,5][tier];i++)waves.push(mesh(root,waveShape,waveMaterial(colors[i%colors.length]),0,-.026-i*.008));
   }
   return {
     update(time,quality){
-      sparks.count=Math.min(count,quality===0?0:quality===1?Math.ceil(count*.45):quality===2?Math.ceil(count*.70):count);
+      sparks.count=Math.min(count,quality===0?(cloud?Math.ceil(count*.18):0):quality===1?Math.ceil(count*.45):quality===2?Math.ceil(count*.70):count);
       for(let i=0;i<sparks.count;i++){
         const age=templeSparkAge(time,i*.618%1,(gem?3.2:1.9)+(i%4)*.41),a=i*2.399+time*.38+age*(gem?3.4:.8);
         const r=cloud?[.61,.80,1.06][tier]*(.63+age*.30):halo?.56+age*.13:.12+age*.23;
@@ -337,9 +361,9 @@ export function gearEffects(root,item,{halo=false}={}){
       sparks.instanceMatrix.needsUpdate=true;alpha.needsUpdate=true;
       for(const [i,wave] of waves.entries()){
         const age=(time*.65+i/waves.length)%1;
-        wave.visible=quality>0&&(quality>1||i%2===0);
+        wave.visible=quality>0||tier===2||i===0;
         wave.scale.setScalar((.36+age*(tier===2?1.17:.90)));
-        wave.material.opacity=Math.sin(Math.PI*age)*.35*(1-age*.53);
+        wave.material.opacity=(.82-.18*age)*T.MathUtils.smoothstep(1-age,0,.28)*T.MathUtils.smoothstep(age,0,.07);
       }
     },
     dispose(){sparks.removeFromParent();sparks.dispose();geometry.dispose();for(const wave of waves){wave.material.dispose();wave.removeFromParent();}}

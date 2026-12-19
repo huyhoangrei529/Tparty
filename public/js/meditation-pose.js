@@ -2,7 +2,7 @@ import {Vector3,Quaternion} from 'three';
 import {solveTwoBone} from './avatar-actions.js?v=20261213-02';
 import {MEDITATION_PAD_TOP} from './meditation-layout.js';
 import {meditationEase} from './meditation-session.js?v=20261210-03';
-import {fishHandPose} from './meditation-mokugyo.js?v=20261210-03';
+import {fishHandPose} from './meditation-mokugyo.js?v=20261218-06';
 
 const up=new Vector3(0,1,0);
 const v=(x,y,z)=>new Vector3(x,y,z);
@@ -103,7 +103,7 @@ export function poseMeditation(avatar,frame,rig,applyAvatarAction){
   crossLegs(avatar,rig,t,frame.padTop?.065:0);
   const reachWeight=meditationEase((t-.51)/.24);
   const fish=frame.fish?fishHandPose(frame.fish):null;
-  const bend=fish?fish.reaching*(1-frame.fish.lift)*.35:0;
+  const bend=fish?fish.reaching*((1-frame.fish.lift)*.35+frame.fish.lift*.14):0;
   applyAvatarAction(avatar,{weight:1,handWeight:0,leanX:.23*lowering-.13*upright+bend,
     shoulderBounce:[-.071*reachWeight,-.071*reachWeight],upperBodyBob:frame.breath*.0035},1,rig);
   u.torsoAnchor.scale.z=1+frame.breath*.023;

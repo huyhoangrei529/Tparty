@@ -1,4 +1,4 @@
-import {TEMPLE_POND,TEMPLE_STATIONS,templeGround} from './temple-layout.js?v=20261216-08';
+import {TEMPLE_POND,TEMPLE_STATIONS,templeGround} from './temple-layout.js?v=20261218-07';
 import {TEMPLE_LANTERN_CONTACT} from './temple-rules.js?v=20261215-01';
 
 const pond=TEMPLE_POND;

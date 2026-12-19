@@ -2,7 +2,7 @@ import * as T from 'three';
 import {templePlantProduct,templeProduct} from './temple-merchandise.js?v=20261216-08';
 import {createTempleRobeCloth,fitDisplayTempleRobe} from './temple-robe.js?v=20261216-08';
 import {templeCushionTier,templeRobeOrnament,templeRobeTier} from './temple-cosmetic-design.js?v=20261216-08';
-import {buildTempleWeapon,buildTempleCloud} from './temple-gear-models.js?v=20261217-02';
+import {buildTempleWeapon,buildTempleCloud} from './temple-gear-models.js?v=20261218-06';
 
 const mat=(color,roughness=.85,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness});
 const round=(points,sides=32)=>new T.LatheGeometry(points.map(([r,y])=>new T.Vector2(r,y)),sides);
@@ -114,11 +114,12 @@ function cushionPetal(scene,shape,layer,shell){
   return geometry;
 }
 export function makeTempleCushion(item=templeProduct('temple_brown_cushion'),{scene=false}={}){
-  const tier=templeCushionTier(item),premium=tier==='premium',embroidered=tier==='embroidered';
+  const tier=templeCushionTier(item),premium=tier==='premium',embroidered=tier==='embroidered',luminous=item.currency==='silver'&&(item.price>=980||item.basePrice>=980);
   const grade=premium?4:embroidered?3:item.price===null||item.currency==='silver'&&(item.basePrice??item.price)>=105?2:item.currency==='copper'?0:1;
   const root=new T.Group(),cloth=mat(item.color,premium?.75:embroidered?.83:.92),edge=mat(item.trim,.81),
     tuft=mat(new T.Color(item.color).multiplyScalar(.62),.94);
   const accent=premium||embroidered?mat(item.accent??new T.Color(item.trim).lerp(new T.Color(item.color),.38),.74):edge;
+  if(luminous)for(const material of new Set([cloth,edge,accent])){material.emissive.copy(material.color);material.emissiveIntensity=.22;}
   const motif=item.motif??oldCushionMotifs[item.key]??'seams';
   const lotus=['petals','double'].includes(item.cut),radius=lotus?.49:.61;
   const profile=[[0,.006],[.49,.006],[.56,.024],[.61,.068],[.607,.107],[.568,.149],[.44,.175],[.16,.177],[.055,.151],[0,.148]];
@@ -133,10 +134,10 @@ export function makeTempleCushion(item=templeProduct('temple_brown_cushion'),{sc
     const shape=[...motif].reduce((id,char)=>id+char.charCodeAt(0),0);
     for(let row=0;row<rows;row++){
       const count=premium?(shell?18:16+shape%3):12+shape%3,petals=[],veins=[];
-      const size=(shell?.088:.135)+shape%6*.006-row*.015;
+      const size=((shell?.088:.135)+shape%6*.006-row*.015)*(luminous&&row>0?1.45:1);
       for(let i=0;i<count;i++){
-        const a=i*Math.PI*2/count+row*Math.PI/count,r=(shell?.625:.535)-row*(shell?.025:.043);
-        const y=.030+row*.018,rx=(shell?-.13:-.19)-row*.10;
+        const a=i*Math.PI*2/count+row*Math.PI/count,r=(shell?.625:.535)-row*(shell?.025:.043)+(luminous&&row>0?.065:0);
+        const y=.030+row*.018,rx=(shell?-.13:-.19)-row*(luminous?.135:.10);
         const pose={x:Math.sin(a)*r,y,z:Math.cos(a)*r,
           sx:(shell?.073:.089)+shape%4*.005-row*.006,sy:.026+row*.005,sz:size,ry:a,rx};
         petals.push(pose);
@@ -144,6 +145,7 @@ export function makeTempleCushion(item=templeProduct('temple_brown_cushion'),{sc
       }
       const layer=instances(root,row%2?accent:edge,petals,cushionPetal(scene,shape,row,shell));
       layer.name='temple-cushion-leaf-layer';layer.userData.cushionFineDetail=row===3;
+      if(luminous&&row>0){const max=new T.Box3().setFromObject(layer).max.y;layer.position.y-=Math.max(0,max-.1765);}
       if(veins.length)instances(root,cloth,veins,new T.SphereGeometry(1,6,4)).userData.cushionFineDetail=true;
     }
   }

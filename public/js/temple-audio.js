@@ -1,4 +1,4 @@
-import {TEMPLE_BAMBOO,TEMPLE_BANYANS,TEMPLE_GARDEN_TREES,templeInHall} from './temple-layout.js?v=20261216-08';
+import {TEMPLE_BAMBOO,TEMPLE_BANYANS,TEMPLE_GARDEN_TREES,templeInHall} from './temple-layout.js?v=20261218-07';
 
 const activityCategory={
   fish:'woodenFish',bell:'bell',drum:'drum',sweep:'sweep',

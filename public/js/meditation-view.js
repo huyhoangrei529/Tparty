@@ -4,7 +4,7 @@ import {addMeditationAltar} from './meditation-altar.js?v=20261215-02';
 import {graniteTexture,woodGrain,quartzTexture,wovenTexture,lotusCeiling,
   MEDITATION_WALL_WOOD} from './meditation-surfaces.js?v=20261207-04';
 import {addHangingLanterns} from './meditation-lanterns.js?v=20261207-02';
-import {addMokugyo} from './meditation-mokugyo.js?v=20261211-04';
+import {addMokugyo} from './meditation-mokugyo.js?v=20261218-06';
 import {MEDITATION_ROOM as room,MEDITATION_ENTRY as entry,MEDITATION_ALTAR as altar,
   MEDITATION_COLUMNS as columns,MEDITATION_CUSHIONS as cushions,MEDITATION_SQUARE,MEDITATION_PAD_RADIUS as padRadius,
   MEDITATION_PAD_TOP as padTop,MEDITATION_FLOOR as upperFloor,MEDITATION_STEP_X as stepX,

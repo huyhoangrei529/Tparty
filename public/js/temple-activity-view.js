@@ -1,11 +1,11 @@
 import * as T from 'three';
 import {TEMPLE_FORTUNE_CUPS,TEMPLE_DRUM,TEMPLE_DRUMSTICK_MODEL,TEMPLE_DRUMSTICK_RESTS,TEMPLE_POND,templePlantDisplayPlot,TEMPLE_PLOTS,TEMPLE_RIBBON_SLOTS,TEMPLE_DECOR_RIBBONS,
-  templeIncenseSite,templeLeaves,TEMPLE_SHEDDING_TREES,TEMPLE_PLANTED_SWEEP_TREES} from './temple-layout.js?v=20261218-02';
-import {templeEase as ease,templeSweepStroke} from './temple-activities.js?v=20261216-08';
+  templeIncenseSite,templeLeaves,TEMPLE_SHEDDING_TREES,TEMPLE_PLANTED_SWEEP_TREES} from './temple-layout.js?v=20261218-07';
+import {templeEase as ease,templeSweepStroke} from './temple-activities.js?v=20261218-07';
 import {TEMPLE_FISH_CAST_MS,TEMPLE_INCENSE_IGNITE,TEMPLE_INCENSE_PLACE,TEMPLE_RIBBON_ATTACH,TEMPLE_SWEEP_READY,templeGrowth} from './temple-rules.js?v=20261216-01';
-import {sampleTemplePerformance} from './temple-performance.js?v=20261216-08';
+import {sampleTemplePerformance} from './temple-performance.js?v=20261218-07';
 import {buildTempleBroom} from './temple-broom.js';
-import {makeTemplePlant} from './temple-merch-models.js?v=20261216-08';
+import {makeTemplePlant} from './temple-merch-models.js?v=20261218-06';
 
 const clamp=T.MathUtils.clamp,lerp=T.MathUtils.lerp,pi=Math.PI;
 const hand=(x,y,z,grip=.83)=>[x,y,z,0,1,0,0,0,1,grip];
