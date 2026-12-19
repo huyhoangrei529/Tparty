@@ -39,12 +39,12 @@ import {T1_DOORS,T1_DOOR_OPEN_ANGLE,initialT1DoorStates,t1DoorInRange,t1DoorPose
   t1DoorsBlock,t1DoorInteraction,t1DoorActor,t1DoorWallBlocked,t1DoorLeafBlocked,T1_DOOR_ACTION,
   MEDITATION_DOOR_CLOSE_DELAY,t1DoorwayOverlaps} from './public/js/t1-doors.js';
 import {ICU_ROOM,ICU_BOUNDS,inIcu} from './public/js/t1-icu-layout.js';
-import {MEDITATION_ROOM,MEDITATION_STEP_X,MEDITATION_SHOE_LINE,MEDITATION_FLOOR,MEDITATION_FOOTWEAR_STEP_BACK,
+import {MEDITATION_ROOM,MEDITATION_STEP_X,MEDITATION_SHOE_LINE,MEDITATION_FLOOR,MEDITATION_FOOTWEAR_STEP_BACK,MEDITATION_FOOTWEAR_MS,
   meditationCushion,inMeditation,inMeditationLanding,meditationGround,meditationOccupantBlocked,meditationFootwearBusy,
   meditationAudioInside,meditationWheelchairBlocked,meditationShoeCrossing,meditationFootwearReady} from './public/js/meditation-layout.js';
 import {createMeditationSession,sampleMeditation,updateMeditationSession,findProstrationCushion} from './public/js/meditation-session.js';
 import {TEMPLE_ID,TEMPLE_NAME,TEMPLE_BOUNDS,TEMPLE_SPAWN,TEMPLE_STEP,TEMPLE_SHOE_LINE,
-  TEMPLE_OUTFIT,templeProstrationLayout,templeOutdoorWorship,templePad,templeGround,templeBlocked,templeInHall,templeReserved} from './public/js/temple-layout.js';
+  TEMPLE_OUTFIT,templeProstrationLayout,templeOutdoorWorship,templePad,templeGround,templeBlocked,templeInHall,templeReserved,templeWeaponPlacement} from './public/js/temple-layout.js';
 import {createTempleSystem} from './temple-system.js';
 import {validateTempleName} from './temple-naming.js';
 import {createIcuSystem} from './icu-system.js';
@@ -149,13 +149,13 @@ function saveCharacter(account,name,draft,{first=false}={}){
   }
   return profile;
 }
-const missions=createMissions({state:persisted,shop,persist,
+const missions=createMissions({state:persisted,shop,persist,mailEnabled:true,
   milestones:configureMilestones(JSON.parse(process.env.MISSION_MILESTONES||'[]'),[...shop.catalog,...shop.templeItems.filter(p=>['robe','cushion'].includes(p.kind))]),
   notify:(account,state,grants)=>{
     for(const socket of io.sockets.sockets.values()){
       if(googleAuth.authorizedAccount(socket.data.sessionKey)?.accountId!==account.accountId)continue;
       socket.emit('missions:state',{state,grants});
-      if(grants.some(grant=>grant.currency||grant.itemId)){
+      if(grants.some(grant=>grant.currency||grant.itemId||grant.fruitId)){
         socket.emit('shop:wallet',shop.view(account));
         socket.emit('temple:inventory',{shop:shop.viewTemple(account),garden:shop.viewGarden(account)});
       }
@@ -164,6 +164,7 @@ const missions=createMissions({state:persisted,shop,persist,
 function missionWrite(run){
   try{return run();}catch(error){console.error('Could not save mission progression',error.code||error.name);return null;}
 }
+missionWrite(()=>missions.transferOffline());
 function playerAccount(player){
   const peer=player&&io.sockets.sockets.get(player.id),account=peer&&googleAuth.authorizedAccount(peer.data.sessionKey);
   return account?.accountId===player?.accountId?account:null;
@@ -449,6 +450,10 @@ function sitMeditation(room,player,id,time,prostrate=false){
   if(occupancy[pad.id]&&!(inTemple&&occupancy[pad.id]===player.id))return {ok:false,error:'MEDITATION_OCCUPIED'};
   if(occupiedAt(pad))return {ok:false,error:'MEDITATION_UNAVAILABLE'};
   const session=createMeditationSession(pad,player,time,route,inTemple);
+  if(inTemple&&session.kind!=='fish'){
+    session.weaponGround=templeWeaponPlacement(pad,pad.rotation,occupancy,player.id);
+    if(player.templeGear?.weapon&&!session.weaponGround)return {ok:false,error:'MEDITATION_OCCUPIED'};
+  }
   if(!prostrate&&session.points.some(p=>blocked(p.x,p.z)))return {ok:false,error:'MEDITATION_UNAVAILABLE'};
   if(inTemple)temple.claimStandingPad(player,pad.id);
   occupancy[pad.id]=player.id;player.meditationCushion=pad.id;
@@ -630,14 +635,14 @@ function creditFinishedEmote(player,now){
   if(end<=now&&event)recordMission(player,'action',null,end);
 }
 function publicPlayer(p) { return { id:p.id, name:p.name, x:p.x, y:p.y, z:p.z, rotation:p.rotation, headYaw:p.headYaw??0, headPitch:p.headPitch??0, color:p.color, seated:p.seated, seatId:p.seatId, sitSpot:p.seatAction?null:p.sitSpot, avatar:p.avatar, emote:activeEmote(p), seatAction:!!p.seatAction, eventGear:p.eventGear, wheelchairId:p.wheelchairId||null, posture:p.posture??null, chest:p.chest??null, meditation:p.meditation??null, meditationCushion:p.meditationCushion??null, meditationFootwear:p.meditationFootwear??null,
-  ...(p.templeRide&&{templeRide:p.templeRide}) }; }
+  ...(p.templeRide&&{templeRide:p.templeRide}),...(p.templeGear&&{templeEquippedCloud:p.templeGear.cloud}) }; }
 function publishTempleRide(player,time){
   if(player.avatar)player.avatar.templeCloud=cloudIsMounted(player.templeRide)?player.templeRide.id:null;
   io.to(TEMPLE_ID).emit('temple:ride',{id:player.id,ride:player.templeRide,serverTime:time});
   io.to(player.id).emit('temple:equipment',templeEquipment(player));
 }
 function templeEquipment(player){
-  return {gear:{...player.templeGear,cloud:cloudIsMounted(player.templeRide)?player.templeRide.id:null},aoLam:!!player.templeOutfit};
+  return {gear:{...player.templeGear},aoLam:!!player.templeOutfit};
 }
 function publishTempleInventory(account,exclude){
   for(const session of templeRoom.players.values()){
@@ -653,13 +658,15 @@ function endTempleRide(player,time=Date.now()){
 const nowTempleLanding=player=>player.templeRide?.end!=null&&Date.now()<player.templeRide.end+TEMPLE_CLOUD_TRANSITION;
 async function afterTempleLanding(player,run){
   if(player.templeLanding)return {ok:false,error:'TEMPLE_BUSY'};
+  const removeShoes=cloudIsMounted(player.templeRide)&&templeInHall(player.x,player.z)&&!meditationFootwearReady(player.meditationFootwear,player.avatar);
   endTempleRide(player);
   const remaining=(player.templeRide?.end??0)+TEMPLE_CLOUD_TRANSITION-Date.now();
-  if(remaining<=0)return run();
+  if(remaining<=0&&!removeShoes)return run();
   player.templeLanding=true;
   try{
-    await new Promise(resolve=>setTimeout(resolve,remaining));
+    await new Promise(resolve=>setTimeout(resolve,Math.max(0,remaining)));
     if(templeRoom.players.get(player.id)!==player)return {ok:false,error:'TEMPLE_UNAVAILABLE'};
+    if(removeShoes){player.meditationFootwear={at:Date.now(),bare:false};emitPosture(templeRoom,player);await new Promise(resolve=>setTimeout(resolve,MEDITATION_FOOTWEAR_MS));if(templeRoom.players.get(player.id)!==player)return {ok:false,error:'TEMPLE_UNAVAILABLE'};player.meditationFootwear={...player.meditationFootwear,bare:true};emitPosture(templeRoom,player);}
     return run();
   }finally{player.templeLanding=false;}
 }
@@ -668,7 +675,7 @@ function templeRideProblem(player,item,time){
     player.templeAction||player.meditation||player.seated||player.sitSpot||activeEmote(player)||
     postureHandsBusy(player)||postureBusy(player.posture,time))return 'TEMPLE_BUSY';
   const radius=cloudClearance(item);
-  if(templeInHall(player.x,player.z)||templeBlocked(player.x,player.z,radius)||
+  if(templeBlocked(player.x,player.z,radius)||
     templeReserved(player.x,player.z,radius,templeOccupancy,player.id,player)||
     temple.blocked(player.x,player.z,radius,player)||templeNpcs.blocked(player.x,player.z,radius,player)){
     return 'TEMPLE_CLOUD_SPACE';
@@ -1038,6 +1045,15 @@ app.post('/api/missions/claim',(req,res)=>{
   const result=missionWrite(()=>missions.claim(account,req.body?.id));
   res.status(result?result.ok?200:409:500).json(result||{ok:false,error:'PERSISTENCE_FAILED'});
 });
+app.get('/api/temple/mail',(req,res)=>{
+  res.set('Cache-Control','no-store');const account=httpAccount(req);if(!account)return res.status(401).json({error:'AUTH_REQUIRED'});
+  missionWrite(()=>missions.reset(account));res.json(missions.mailbox(account));
+});
+app.post('/api/temple/mail',(req,res)=>{
+  if(!req.is('application/json')||req.get('Origin')&&req.get('Origin')!==SITE_ORIGIN)return res.status(403).json({error:'FORBIDDEN'});
+  const account=httpAccount(req);if(!account)return res.status(401).json({error:'AUTH_REQUIRED'});
+  const result=missionWrite(()=>missions.mailAction(account,req.body?.command,req.body?.id));res.status(result?.ok?200:409).json(result??{ok:false,error:'PERSISTENCE_FAILED'});
+});
 let missionDay=missionPeriod(Date.now()).key;
 setInterval(()=>{
   const now=Date.now(),day=missionPeriod(now).key;
@@ -1046,7 +1062,7 @@ setInterval(()=>{
   }
   missionWrite(()=>missions.checkpoint(now));
   if(missionDay===day)return;
-  missionDay=day;
+  missionDay=day;missionWrite(()=>missions.transferOffline(now));
   io.to(TEMPLE_ID).emit('temple:visitors',templeVisitors());
   const accounts=new Map();
   for(const socket of io.sockets.sockets.values()){
@@ -1095,6 +1111,20 @@ function adminError(res,error){
   if(!error.status)console.error('Moderation operation failed',error.code||error.name);
   res.status(error.status||500).json({error:error.status?error.code:'PERSISTENCE_FAILED'});
 }
+app.get('/api/admin/temple-mail',adminRequest,(_,res)=>res.json({
+  recipients:Object.entries(persisted.profiles).filter(([id])=>id.startsWith('google_')&&persisted.wallets[id]).map(([id,p])=>({id,name:p.templeName??p.name??id})),
+  items:[...shop.templeItems.map(item=>({id:item.id,name:item.name})),...shop.viewGarden(null).seeds.filter(seed=>seed.fruits).map(seed=>({id:'fruit:'+seed.id,name:'Quả '+seed.name}))]
+}));
+app.post('/api/admin/temple-mail',adminRequest,(req,res)=>{
+  if(!req.is('application/json')||req.get('Origin')&&req.get('Origin')!==SITE_ORIGIN)return res.status(403).json({error:'FORBIDDEN'});
+  const {recipient,title,content,requestId,kind,quantity}=req.body??{},amount=Number(quantity);
+  if(typeof recipient!=='string'||!recipient.startsWith('google_')||!Object.hasOwn(persisted.profiles,recipient)||!persisted.wallets[recipient]||typeof requestId!=='string'||!/^[-a-zA-Z0-9]{8,80}$/.test(requestId)||typeof title!=='string'||!title.trim()||title.length>120||typeof content!=='string'||content.length>2500||!Number.isSafeInteger(amount)||amount<1||amount>1000000)return res.status(400).json({error:'INVALID_REWARD'});
+  const reward=kind==='none'?{}:['copper','silver','xp'].includes(kind)?{[kind]:amount}:typeof kind==='string'&&kind.startsWith('fruit:')&&shop.viewGarden(null).seeds.some(seed=>seed.fruits&&seed.id===kind.slice(6))?{fruits:[{fruitId:kind.slice(6),quantity:amount}]}:shop.templeItems.some(item=>item.id===kind)?{items:[{itemId:kind,quantity:amount}]}:null;
+  if(!reward)return res.status(400).json({error:'INVALID_REWARD'});
+  const account={profileId:recipient,accountId:recipient.slice(7)};
+  const result=missionWrite(()=>missions.gift(account,{id:'gift:'+createHash('sha256').update(req.moderator.accountId+':'+requestId).digest('hex'),title:title.trim(),content,sender:'Quản trị viên',adminId:req.moderator.accountId,reward}));
+  res.status(result?.ok?200:409).json(result??{ok:false,error:'PERSISTENCE_FAILED'});
+});
 app.get('/api/admin/cinemas',adminRequest,(_,res)=>res.json({
   items:CINEMA_ROOM_IDS.map(id=>cinemaStatus(rooms.get(id)))
 }));
@@ -1684,7 +1714,7 @@ io.on('connection', socket => {
     let startingFootwear=false;
     if(room.id===TEMPLE_ID){
       if(temple.isSweeping(p)&&distance>Math.max(.42,dt*2.35+.20))return blocked();
-      if(templeInHall(pos.x,pos.z)&&!meditationFootwearReady(p.meditationFootwear,p.avatar)&&pos.x<=TEMPLE_SHOE_LINE+.002){
+      if(!cloudIsMounted(p.templeRide)&&templeInHall(pos.x,pos.z)&&!meditationFootwearReady(p.meditationFootwear,p.avatar)&&pos.x<=TEMPLE_SHOE_LINE+.002){
         startingFootwear=p.x>=TEMPLE_SHOE_LINE-.002&&pos.x<p.x-.003;
         if(!startingFootwear&&pos.x<TEMPLE_SHOE_LINE-.002)return blocked();
         if(startingFootwear){
@@ -1693,7 +1723,7 @@ io.on('connection', socket => {
         }
       }
       const cloud=cloudIsMounted(p.templeRide)&&templeProduct(p.templeRide.id);
-      if(cloud&&templeInHall(pos.x,pos.z))return blocked();
+
       const radius=cloud?cloudClearance(cloud):.31;
       const samples=Math.max(1,Math.ceil(distance/.16));
       for(let i=1;i<=samples;i++){
@@ -2089,6 +2119,13 @@ io.on('connection', socket => {
     if(socket.data.roomId!==TEMPLE_ID||!player)return ack({ok:false,error:'TEMPLE_UNAVAILABLE'});
     if(!player.templeEntered)return ack({ok:false,error:'TEMPLE_ENTRY_REQUIRED'});
     if(!allow(socket,command==='fishHold'?'temple-fishing-hold':'temple-activity',command==='fishHold'?180:60))return ack({ok:false,error:'RATE_LIMIT'});
+    if(command==='summonCloud'){
+      const account=playerAccount(player),item=templeProduct(player.templeGear?.cloud),time=Date.now();
+      if(!account||item?.kind!=='cloud'||!templeGearId(item.id,'cloud',shop.templeOwned(account)))return ack({ok:false,error:'ITEM_UNAVAILABLE'});
+      if(cloudIsMounted(player.templeRide))return ack({ok:true});
+      const error=templeRideProblem(player,item,time);if(error)return ack({ok:false,error});
+      player.templeRide={id:item.id,start:time};publishTempleRide(player,time);return ack({ok:true});
+    }
     if(command==='rename'){
       const account=googleAuth.authorizedAccount(socket.data.sessionKey);
       if(!account||account.accountId!==player.accountId)return ack({ok:false,error:'AUTH_REQUIRED'});
@@ -2143,6 +2180,7 @@ io.on('connection', socket => {
         const error=templeRideProblem(player,item,time);
         if(error)return ack({ok:false,error});
       }
+      if(cloud&&!data.equip&&cloudIsMounted(player.templeRide)&&templeInHall(player.x,player.z)){const landed=await afterTempleLanding(player,()=>({ok:true}));if(!landed.ok)return ack(landed);}
       gear[item.kind]=data.equip?item.id:null;
       persisted.profiles[account.profileId]={...profile,templeGear:gear};
       try{persist();}catch{persisted.profiles[account.profileId]=profile;return ack({ok:false,error:'PERSISTENCE_FAILED'});}

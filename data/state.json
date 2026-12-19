@@ -107,9 +107,9 @@
       "registrationCompleted": true,
       "templeName": "Doryunnims",
       "templeGear": {
-        "robe": "temple_ruby_robe",
-        "cushion": "temple_ruby_cushion",
-        "weapon": "temple_weapon_lotus_red",
+        "robe": "temple_silver_robe",
+        "cushion": "temple_silver_cushion",
+        "weapon": "temple_weapon_lotus_pearl",
         "cloud": "temple_cloud_five_color"
       }
     },
@@ -409,6 +409,62 @@
           "station": "lotus-2",
           "wish": "hahaha",
           "createdAt": 1797502954876
+        },
+        {
+          "id": "70e85d6b-514e-4bf1-bd21-a918f9c82b3c",
+          "type": "temple_offering",
+          "itemId": "temple_lotus_lantern",
+          "station": "pond-sb-M1ZZQ5BMVvC4BAAAT",
+          "wish": "bình an",
+          "createdAt": 1797581858429
+        },
+        {
+          "id": "df8cc37e-9048-4630-8af9-01ef14da7dcd",
+          "type": "temple_plant",
+          "plotId": "garden-2-1",
+          "seedId": "sala",
+          "createdAt": 1797585207937
+        },
+        {
+          "id": "4fa7db31-bbf8-4b91-9550-f26ea7740128",
+          "type": "temple_offering",
+          "itemId": "temple_incense",
+          "station": "incense",
+          "createdAt": 1797585413695
+        },
+        {
+          "id": "91ad31c4-ed65-4a1c-b96b-0cceb1dea7d2",
+          "type": "temple_offering",
+          "itemId": "temple_lotus_lantern",
+          "station": "pond-5NNdxRYAu1uYzbTRAAAE",
+          "wish": "mong mọi người đều hạnh phúc",
+          "createdAt": 1797587589166
+        },
+        {
+          "id": "992e9c63-77d1-4d6f-ab6c-0e155e85e270",
+          "type": "temple_offering",
+          "itemId": "temple_lotus_lantern",
+          "station": "pond-qWJU-vkHuFcgPAyZAAAB",
+          "wish": "bình an",
+          "createdAt": 1797605674447
+        },
+        {
+          "id": "374bae37-e9b4-4a93-8291-7bccc12acc47",
+          "type": "temple_offering",
+          "itemId": "temple_lotus_lantern",
+          "station": "pond-qWJU-vkHuFcgPAyZAAAB",
+          "wish": "bình an",
+          "createdAt": 1797605709275
+        },
+        {
+          "id": "harvest:garden-2-1:1797585207937",
+          "type": "temple_harvest",
+          "seedId": "sala",
+          "plotId": "garden-2-1",
+          "amount": 150,
+          "createdAt": 1797671607937,
+          "name": "Cây sala",
+          "seenAt": 1797671607973
         }
       ],
       "startingReward": {
@@ -421,11 +477,18 @@
         "temple_incense": 25
       },
       "templeXpEffect": {
-        "activatedAt": 1797398365863,
-        "expiresAt": 1797398665863
+        "activatedAt": 1797585413728,
+        "expiresAt": 1797585713728
       },
       "balances": {
         "copper": 30
+      },
+      "templePlanting": {
+        "day": "2026-12-18",
+        "count": 1
+      },
+      "templeFruits": {
+        "sala": 150
       }
     },
     "google_109182212798040323921": {
@@ -521,45 +584,43 @@
         "chatIds": []
       },
       "totalXpTenths": 800,
-      "totalXpHundredths": 103780,
+      "totalXpHundredths": 104780,
       "version": 2,
-      "lifetimeXpHundredths": 23780,
+      "lifetimeXpHundredths": 24780,
       "previousXpHundredths": 23780,
       "daily": {
-        "key": "2026-12-18",
+        "key": "2026-12-19",
         "progress": {
           "login": 1,
-          "bow": 6
+          "cinema": 1,
+          "attendance": 326726,
+          "seat": 1,
+          "templeSit": 4561
         },
-        "seen": {
-          "bow:de0e1e8f-6fd9-4180-9795-f877bf357133:0": true,
-          "bow:de0e1e8f-6fd9-4180-9795-f877bf357133:1": true,
-          "bow:de0e1e8f-6fd9-4180-9795-f877bf357133:2": true,
-          "bow:a70c2796-7ff0-486f-85ca-fee8eb8faaeb:0": true,
-          "bow:a70c2796-7ff0-486f-85ca-fee8eb8faaeb:1": true,
-          "bow:a70c2796-7ff0-486f-85ca-fee8eb8faaeb:2": true
-        }
+        "seen": {}
       },
       "weekly": {
         "key": "2026-12-14",
         "progress": {
-          "weekly_sweep": 2,
-          "weekly_templeSit": 281747,
+          "weekly_sweep": 3,
+          "weekly_templeSit": 568284,
           "weekly_watch": 27099,
-          "weekly_bow": 6
+          "weekly_bow": 17,
+          "weekly_plant": 1
         },
         "seen": {}
       },
       "lifetime": {
-        "sweep": 2,
-        "templeSit": 281747,
-        "fish": 1,
-        "bow": 6
+        "sweep": 3,
+        "templeSit": 568284,
+        "fish": 2,
+        "bow": 17,
+        "plant": 1
       },
       "streak": {
-        "days": 3,
-        "longest": 3,
-        "last": "2026-12-18"
+        "days": 4,
+        "longest": 4,
+        "last": "2026-12-19"
       },
       "entitlements": {
         "daily:2026-12-16:login": {
@@ -694,7 +755,9 @@
           },
           "period": "2026-12-16",
           "earnedAt": 1797437124978,
-          "version": 2
+          "version": 2,
+          "mailAt": 1797589023060,
+          "mailReadAt": 1797605159612
         },
         "daily:2026-12-17:login": {
           "mission": {
@@ -712,7 +775,8 @@
           },
           "period": "2026-12-17",
           "earnedAt": 1797440400075,
-          "version": 2
+          "version": 2,
+          "mailAt": 1797589023060
         },
         "daily:2026-12-17:cinema": {
           "mission": {
@@ -730,7 +794,8 @@
           },
           "period": "2026-12-17",
           "earnedAt": 1797443574746,
-          "version": 2
+          "version": 2,
+          "mailAt": 1797589023060
         },
         "daily:2026-12-17:action": {
           "mission": {
@@ -748,7 +813,8 @@
           },
           "period": "2026-12-17",
           "earnedAt": 1797444602117,
-          "version": 2
+          "version": 2,
+          "mailAt": 1797589023060
         },
         "daily:2026-12-17:attendance": {
           "mission": {
@@ -766,7 +832,8 @@
           },
           "period": "2026-12-17",
           "earnedAt": 1797491578123,
-          "version": 2
+          "version": 2,
+          "mailAt": 1797589023060
         },
         "daily:2026-12-17:seat": {
           "mission": {
@@ -784,7 +851,8 @@
           },
           "period": "2026-12-17",
           "earnedAt": 1797498503216,
-          "version": 2
+          "version": 2,
+          "mailAt": 1797589023060
         },
         "daily:2026-12-18:login": {
           "mission": {
@@ -802,6 +870,232 @@
           },
           "period": "2026-12-18",
           "earnedAt": 1797560789473,
+          "version": 2,
+          "mailAt": 1797658518536
+        },
+        "daily:2026-12-18:action": {
+          "mission": {
+            "id": "action",
+            "category": "daily",
+            "event": "action",
+            "name": "Thực hiện một hành động",
+            "description": "Hoàn thành một động tác",
+            "target": 1,
+            "xp": 5,
+            "copper": 0,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-18",
+          "earnedAt": 1797576595074,
+          "version": 2,
+          "mailAt": 1797658518536
+        },
+        "daily:2026-12-18:cinema": {
+          "mission": {
+            "id": "cinema",
+            "category": "daily",
+            "event": "cinema",
+            "name": "Tham gia một phòng chiếu",
+            "description": "Vào một rạp bất kì",
+            "target": 1,
+            "xp": 7,
+            "copper": 10,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-18",
+          "earnedAt": 1797576607231,
+          "version": 2,
+          "mailAt": 1797658518536
+        },
+        "daily:2026-12-18:meditation": {
+          "mission": {
+            "id": "meditation",
+            "category": "daily",
+            "event": "meditation",
+            "name": "Tham gia phòng thiền",
+            "description": "Hoàn thành một lượt thiền tịnh ở phòng thiền",
+            "target": 1,
+            "xp": 15,
+            "copper": 0,
+            "silver": 5,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-18",
+          "earnedAt": 1797576743472,
+          "version": 2,
+          "mailAt": 1797658518536
+        },
+        "daily:2026-12-18:seat": {
+          "mission": {
+            "id": "seat",
+            "category": "daily",
+            "event": "seat",
+            "name": "Chọn một chỗ ngồi",
+            "description": "Ngồi vào một ghế trống",
+            "target": 1,
+            "xp": 5,
+            "copper": 0,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-18",
+          "earnedAt": 1797576857460,
+          "version": 2,
+          "mailAt": 1797658518536
+        },
+        "daily:2026-12-18:attendance": {
+          "mission": {
+            "id": "attendance",
+            "category": "daily",
+            "event": "attendance",
+            "name": "Ở lại cùng bạn bè",
+            "description": "Tích lũy 10 phút trong các rạp",
+            "target": 600000,
+            "xp": 16,
+            "copper": 10,
+            "silver": 1,
+            "duration": true,
+            "items": []
+          },
+          "period": "2026-12-18",
+          "earnedAt": 1797577481088,
+          "version": 2,
+          "mailAt": 1797658518536
+        },
+        "daily:2026-12-18:sweep": {
+          "mission": {
+            "id": "sweep",
+            "category": "daily",
+            "event": "sweep",
+            "name": "Quét sân vườn",
+            "description": "Ra sân, di chuyển tới chỗ có lá để quét sân",
+            "target": 1,
+            "xp": 8,
+            "copper": 5,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-18",
+          "earnedAt": 1797580507899,
+          "version": 2,
+          "mailAt": 1797658518536
+        },
+        "daily:2026-12-18:bell": {
+          "mission": {
+            "id": "bell",
+            "category": "daily",
+            "event": "bell",
+            "name": "Đánh chuông",
+            "description": "Thỉnh một hồi chuông",
+            "target": 1,
+            "xp": 8,
+            "copper": 5,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-18",
+          "earnedAt": 1797584757125,
+          "version": 2,
+          "mailAt": 1797658518536
+        },
+        "daily:2026-12-18:plant": {
+          "mission": {
+            "id": "plant",
+            "category": "daily",
+            "event": "plant",
+            "name": "Trồng một cây",
+            "description": "Trồng cây trong vườn cây ở chùa An Lạc",
+            "target": 1,
+            "xp": 10,
+            "copper": 10,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-18",
+          "earnedAt": 1797585207937,
+          "version": 2,
+          "mailAt": 1797658518536
+        },
+        "daily:2026-12-18:incense": {
+          "mission": {
+            "id": "incense",
+            "category": "daily",
+            "event": "incense",
+            "name": "Thắp một nén hương",
+            "description": "Thắp hương ở chùa An Lạc",
+            "target": 1,
+            "xp": 7,
+            "copper": 5,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-18",
+          "earnedAt": 1797585413728,
+          "version": 2,
+          "mailAt": 1797658518536
+        },
+        "daily:2026-12-19:login": {
+          "mission": {
+            "id": "login",
+            "category": "daily",
+            "event": "login",
+            "name": "Đăng nhập điểm danh",
+            "description": "Đăng nhập mỗi ngày",
+            "target": 1,
+            "xp": 10,
+            "copper": 0,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-19",
+          "earnedAt": 1797658535279,
+          "version": 2
+        },
+        "daily:2026-12-19:cinema": {
+          "mission": {
+            "id": "cinema",
+            "category": "daily",
+            "event": "cinema",
+            "name": "Tham gia một phòng chiếu",
+            "description": "Vào một rạp bất kì",
+            "target": 1,
+            "xp": 7,
+            "copper": 10,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-19",
+          "earnedAt": 1797658543239,
+          "version": 2
+        },
+        "daily:2026-12-19:seat": {
+          "mission": {
+            "id": "seat",
+            "category": "daily",
+            "event": "seat",
+            "name": "Chọn một chỗ ngồi",
+            "description": "Ngồi vào một ghế trống",
+            "target": 1,
+            "xp": 5,
+            "copper": 0,
+            "silver": 0,
+            "duration": false,
+            "items": []
+          },
+          "period": "2026-12-19",
+          "earnedAt": 1797658580978,
           "version": 2
         }
       }
@@ -1004,7 +1298,8 @@
           },
           "period": "2026-12-17",
           "earnedAt": 1797501317009,
-          "version": 2
+          "version": 2,
+          "mailAt": 1797589023060
         },
         "daily:2026-12-17:cinema": {
           "mission": {
@@ -1022,7 +1317,8 @@
           },
           "period": "2026-12-17",
           "earnedAt": 1797501419360,
-          "version": 2
+          "version": 2,
+          "mailAt": 1797589023060
         },
         "daily:2026-12-17:media": {
           "mission": {
@@ -1040,7 +1336,8 @@
           },
           "period": "2026-12-17",
           "earnedAt": 1797501431442,
-          "version": 2
+          "version": 2,
+          "mailAt": 1797589023060
         },
         "daily:2026-12-17:seat": {
           "mission": {
@@ -1058,7 +1355,8 @@
           },
           "period": "2026-12-17",
           "earnedAt": 1797501462815,
-          "version": 2
+          "version": 2,
+          "mailAt": 1797589023060
         },
         "daily:2026-12-17:attendance": {
           "mission": {
@@ -1076,7 +1374,8 @@
           },
           "period": "2026-12-17",
           "earnedAt": 1797502030929,
-          "version": 2
+          "version": 2,
+          "mailAt": 1797589023060
         }
       },
       "claimed": [],
@@ -1087,7 +1386,7 @@
     "dd812169844a187618d69bc4e1e3ee6c41b56b6e2e13d2f716bb89f4077c836a": 1797319132155
   },
   "templeVisits": {
-    "day": "2026-12-18",
+    "day": "2026-12-19",
     "ids": [
       "113751766532566340795"
     ]
@@ -1103,7 +1402,70 @@
       "expiresAt": 1797356793785
     }
   },
-  "templeLanterns": [],
+  "templeLanterns": [
+    {
+      "id": "91ad31c4-ed65-4a1c-b96b-0cceb1dea7d2",
+      "station": "pond-5NNdxRYAu1uYzbTRAAAE",
+      "wish": "mong mọi người đều hạnh phúc",
+      "at": 1797587589166,
+      "grantedAt": 1797587589202,
+      "expiresAt": 1797673989166,
+      "releasedAt": 1797587589166,
+      "launch": {
+        "x": 1.7080815708879755,
+        "z": -3.12823745410314,
+        "face": 1.2106392615451105
+      },
+      "itemId": "temple_lotus_lantern",
+      "ownerProfileId": "google_113751766532566340795"
+    },
+    {
+      "id": "992e9c63-77d1-4d6f-ab6c-0e155e85e270",
+      "station": "pond-qWJU-vkHuFcgPAyZAAAB",
+      "wish": "bình an",
+      "at": 1797605674447,
+      "grantedAt": 1797605674479,
+      "expiresAt": 1797692074447,
+      "releasedAt": 1797605674447,
+      "characterName": "Doryunnims",
+      "ownerAccountId": "113751766532566340795",
+      "launch": {
+        "x": 2.2854183795799097,
+        "z": 4.185411326651641,
+        "face": 2.067074493748808
+      },
+      "itemId": "temple_lotus_lantern",
+      "ownerProfileId": "google_113751766532566340795"
+    },
+    {
+      "id": "374bae37-e9b4-4a93-8291-7bccc12acc47",
+      "station": "pond-qWJU-vkHuFcgPAyZAAAB",
+      "wish": "bình an",
+      "at": 1797605709275,
+      "grantedAt": 1797605709322,
+      "expiresAt": 1797692109275,
+      "releasedAt": 1797605709275,
+      "characterName": "Doryunnims",
+      "ownerAccountId": "113751766532566340795",
+      "launch": {
+        "x": 1.2310842226038359,
+        "z": -0.32699176688516596,
+        "face": 1.5335873128006643
+      },
+      "itemId": "temple_lotus_lantern",
+      "ownerProfileId": "google_113751766532566340795"
+    }
+  ],
   "templeOfferings": [],
-  "templeIndoorIncense": []
+  "templeIndoorIncense": [],
+  "templePlants": {},
+  "templeReleasedFish": {
+    "10": {
+      "fishIndex": 10,
+      "characterName": "Doryunnims",
+      "ownerAccountId": "113751766532566340795",
+      "ownerPlayerId": "qWJU-vkHuFcgPAyZAAAB",
+      "at": 1797605739401
+    }
+  }
 }

@@ -7,7 +7,7 @@ import {TEMPLE_SWEEP_PLAYERS,TEMPLE_SWEEP_MS,TEMPLE_LEAF_COOLDOWN,TEMPLE_TOOL_CO
   TEMPLE_RIBBON_LIFETIME,TEMPLE_LANTERN_CONTACT,DEFAULT_TEMPLE_LANTERN_LIFETIME,ALTAR_OFFERING_CONTACT,
   TEMPLE_SWEEP_READY,TEMPLE_SWEEP_RETURN,TEMPLE_FISH_HOOK_MS,TEMPLE_FISH_FIGHT_MS,TEMPLE_PATRIARCH_BOWS,TEMPLE_PATRIARCH_BOW_TIMING,templeFishingPhase,templeAdvanceFishing} from './public/js/temple-rules.js';
 import {planTapRoute} from './public/js/scene-touch.js';
-import {TEMPLE_POND_ACTIONS,templePondEdge,templePondReserved} from './public/js/temple-layout.js';
+import {TEMPLE_POND_ACTIONS,templePondEdge,templeLanternEdge,templePondReserved,templeWeaponPlacement} from './public/js/temple-layout.js';
 import {templeLanternLaunch} from './public/js/temple-lantern.js';
 import {TEMPLE_SHEDDING_TREES,TEMPLE_PLANTED_SWEEP_TREES} from './public/js/temple-layout.js';
 import {KOI_COUNT,sampleTempleKoi} from './public/js/temple-koi-motion.js';
@@ -89,7 +89,7 @@ export function createTempleSystem({room,emit,notify,filter,npcBlocked=()=>false
     actions:[...actions.values()].map(a=>({...a})),effects:[...effects,
       ...activeIndoorIncense(now).map(({id,at,station,point})=>({kind:'incense',id,at,station,point,count:1}))],
     sweeps:Object.fromEntries([...sweeping].map(([id,b])=>[id,{cycle:b.cycle,closed:b.closed,cooldownUntil:b.cooldownUntil,participants:b.players.size,tree:b.tree.plotId?b.tree:undefined,leaves:b.leaves,moves:{...b.moves}}])),
-    plants:visiblePlants,lanterns:activeLanterns(now).map(({id,at,expiresAt,station,launch,releasedAt})=>({id,at,expiresAt,station,launch,releasedAt})),
+    plants:visiblePlants,lanterns:activeLanterns(now).map(({id,at,expiresAt,station,launch,releasedAt,characterName})=>({id,at,expiresAt,station,launch,releasedAt,characterName})),releasedFish:Object.values(storage.templeReleasedFish??{}).map(({fishIndex,characterName,at})=>({fishIndex,characterName,at})),
     offerings:activeOfferings(now).map(({id,at,expiresAt,station,itemId})=>({id,at,expiresAt,station,itemId})),
     ribbons:activeRibbons(now).map(r=>({id:r.id,slot:r.slot,at:r.createdAt??r.at,expiresAt:expires(r)}))};};
   const publish=()=>emit(snapshot());
@@ -98,7 +98,7 @@ export function createTempleSystem({room,emit,notify,filter,npcBlocked=()=>false
     player.seatAction||player.doorAction||player.meditationFootwear&&!player.meditationFootwear.bare;
   function lanternStock(player,id){
     const spot=Object.hasOwn(TEMPLE_STATIONS,id)?TEMPLE_STATIONS[id]:null;
-    if((id!=='pond-lotus'&&spot?.kind!=='lotus')||!templePondEdge(player,'lotus'))return fail('TEMPLE_POND_EDGE');
+    if((id!=='pond-lotus'&&spot?.kind!=='lotus')||!templeLanternEdge(player))return fail('TEMPLE_POND_EDGE');
     const account=accountFor(player);
     return {ok:true,quantity:shop?.offeringQuantity(account,consumables.lotus)??0,free:shop?.templeAdmin(account)??false};
   }
@@ -131,9 +131,9 @@ export function createTempleSystem({room,emit,notify,filter,npcBlocked=()=>false
     const id=data?.id;
     const pondKind=TEMPLE_POND_ACTIONS[id]??(['fishing','lotus'].includes(TEMPLE_STATIONS[id]?.kind)?TEMPLE_STATIONS[id].kind:null);
     if(pondKind){
-      const target=templePondEdge(player,pondKind);
+      const target=pondKind==='lotus'?templeLanternEdge(player):templePondEdge(player,pondKind);
       if(!target)return fail('TEMPLE_POND_EDGE');
-      return beginAt(player,{...data,id:'pond-'+player.id},false,target);
+      return beginAt(player,{...data,id:'pond-'+player.id},pondKind==='lotus',target);
     }
     const spot=typeof id==='string'&&Object.hasOwn(TEMPLE_ALTAR_OFFERINGS,id)?TEMPLE_ALTAR_OFFERINGS[id]:null;
     if(!spot)return beginAt(player,data);
@@ -277,7 +277,8 @@ export function createTempleSystem({room,emit,notify,filter,npcBlocked=()=>false
     if(!pad)length=0;
     const arriveAt=now+Math.max(350,length*640);
     const action={id:pad?.id??kind,kind,token:randomUUID(),playerId:player.id,x:player.x,z:player.z,rotation:player.rotation??face,
-      target,route:path,padId:pad?.id,startedAt:now,arriveAt,performAt:arriveAt};
+      target,route:path,padId:pad?.id,weaponGround:templeWeaponPlacement(target,target.face,occupancy,player.id),startedAt:now,arriveAt,performAt:arriveAt};
+    if(player.templeGear?.weapon&&!action.weaponGround)return fail('TEMPLE_OCCUPIED');
     activate(player,action);return {ok:true,token:action.token};
   }
   function reshapeRibbon(player,action,at){
@@ -315,7 +316,7 @@ export function createTempleSystem({room,emit,notify,filter,npcBlocked=()=>false
         shop.useOffering(owner,consumables[kind],{id:action.token,station:action.id,wish:draft.wish,at,grantedAt:now,
           ...(indoorIncense?{point:action.incensePoint,expiresAt:at+600_000}:{
             expiresAt:kind==='lotus'?at+lanternLife:kind==='candle'?at+300_000:kind==='flowers'?at+flowerLife:undefined,
-            ...(kind==='lotus'?{releasedAt:at,launch:templeLanternLaunch(action.target??action.id)}:{})
+            ...(kind==='lotus'?{releasedAt:at,characterName:player.name??null,ownerAccountId:player.accountId??null,launch:templeLanternLaunch(action.target??action.id)}:{})
           })},stageActivity):
         fail(emptyStock[kind]??'TEMPLE_NO_OFFERING');
       placements.set(player.id,result.ok?{wish:draft.wish,at,xp:result.xp,baseXp:result.baseXp}:{error:result.error});
@@ -656,6 +657,8 @@ export function createTempleSystem({room,emit,notify,filter,npcBlocked=()=>false
           if(now-action.fight.at>=90||now>=action.expiresAt){advanceFishing(player,action,now);changed=true;}
         }else if(action.fishNoticeAt&&now>=action.fishNoticeAt){
           if(onProgress(player,'fish',action.token+':'+action.resultAt,action.fishNoticeAt)===null)continue;
+          storage.templeReleasedFish??={};storage.templeReleasedFish[action.fishIndex]={fishIndex:action.fishIndex,characterName:player.name??'Khách viếng chùa',ownerAccountId:player.accountId??null,ownerPlayerId:player.id,at:now};
+          try{persist();}catch{}
           delete action.fishNoticeAt;action.fishReady='ready';
           notify(id,{kind,id:action.token,at:now,success:true,fishIndex:action.fishIndex});changed=true;
         }else if(!action.fishReady&&!action.resultAt&&!action.lostAt&&now>=action.expiresAt){

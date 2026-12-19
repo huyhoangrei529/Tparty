@@ -192,7 +192,7 @@ test('reservations are exclusive, cancelable, and carry sampled positions for la
   assert.ok(temple.release(visitor));assert.deepEqual(temple.snapshot().stations,{});
 });
 
-test('both pond activities start at the current position near the water',()=>{
+test('fishing starts in place and lanterns approach the nearest edge',()=>{
   const radius=TEMPLE_POND.radius+.65;
   for(let i=0;i<12;i++)for(const [id,kind] of [['pond-fishing','fishing'],['pond-lotus','lotus']]){
     const {temple,owner}=setup();
@@ -204,7 +204,7 @@ test('both pond activities start at the current position near the water',()=>{
     assert.ok(result.ok,JSON.stringify({i,id,result}));
     const [action]=temple.snapshot().actions;
     assert.equal(action.kind,kind);
-    assert.equal(action.target.x,owner.x);assert.equal(action.target.z,owner.z);
+    if(kind==='fishing'){assert.equal(action.target.x,owner.x);assert.equal(action.target.z,owner.z);}else assert.ok(Math.hypot(action.target.x-owner.x,action.target.z-owner.z)<.3);
     assert.equal(temple.snapshot().stations[action.id],owner.id);
     for(let t=action.startedAt;t<=action.arriveAt;t+=48){
       const point=sampleTempleAction(action,t);

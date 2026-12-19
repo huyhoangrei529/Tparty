@@ -94,7 +94,7 @@ test('shared mobile emitter drifts, caps its budget, fades after deactivation an
   const points=scene.children[0],camera={x:0,y:1,z:3};
   const origins=Array.from({length:20},(_,i)=>({key:'participant-'+i,x:i*.05,y:.16,z:0}));
   effect.update(origins,1000,camera,840);
-  assert.equal(scene.children.length,1);
+  assert.equal(scene.children.length,3);
   assert.equal(points.geometry.drawRange.count,TEMPLE_SPARK_BUDGETS.mobile);
   const x=points.geometry.attributes.position.getX(0);
   effect.update(origins,1300,camera,840);

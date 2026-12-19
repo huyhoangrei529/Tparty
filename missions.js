@@ -59,7 +59,7 @@ const entitlementKey=(mission,key)=>[mission.category,key,mission.id].join(':');
 const freshPeriod=key=>({key,progress:{},seen:{}});
 const rewardOf=({xp,copper,silver,items})=>({xp,copper,silver,items});
 
-export function createMissions({state,shop,persist,milestones=[],notify,clock=Date.now}){
+export function createMissions({state,shop,persist,milestones=[],notify,clock=Date.now,mailEnabled=false}){
   const records=state.missions??={};
   const durations=Object.fromEntries(durationTypes.map(type=>[type,new Map()]));
   const sessions=new Map();
@@ -155,10 +155,76 @@ export function createMissions({state,shop,persist,milestones=[],notify,clock=Da
       const days=Date.parse(day.key)-Date.parse(record.streak.last)===DAY?record.streak.days+1:1;
       record.streak={days,longest:Math.max(days,record.streak.longest),last:day.key};changed=true;
     }
-    checkAchievements(record,[event,'level','streak'],now,grants);
+    checkAchievements(record,[event,'level','streak'],now,grants);markTransfers(record,now);
     if(!changed&&!grants.length)return null;
     if(eventKey&&currentDay)record.daily.seen[eventKey]=true;
     return {previous,record,grants,xp};
+  }
+
+  function transferred(earned,now){
+    return mailEnabled&&earned.claimedAt==null&&(earned.mission.category==='achievements'||earned.mission.category==='daily'&&earned.period<missionPeriod(now).key||earned.mission.category==='weekly'&&earned.period<weeklyPeriod(now).key);
+  }
+  function mailEntries(record,now){
+    const list=[];
+    for(const [id,e] of Object.entries(record.entitlements)){
+      if(e.mailDeletedAt||!(e.mailAt||transferred(e,now)))continue;
+      list.push({id,title:e.mission.name,content:e.mission.description??'Phần thưởng đã hoàn thành.',sender:'Chùa An Lạc',at:e.mailAt??e.earnedAt,readAt:e.mailReadAt,claimedAt:e.claimedAt,reward:rewardOf(e.mission),source:e.mission.category});
+    }
+    for(const [id,e] of Object.entries(record.giftMail??{}))if(!e.mailDeletedAt)list.push({id,title:e.title,content:e.content,sender:e.sender,at:e.at,readAt:e.mailReadAt,claimedAt:e.claimedAt,reward:e.reward,source:e.source??'administrator'});
+    return list.sort((a,b)=>b.at-a.at||a.id.localeCompare(b.id));
+  }
+  function markTransfers(record,now){
+    if(!mailEnabled)return;
+    for(const e of Object.values(record.entitlements))if(transferred(e,now))e.mailAt??=now;
+    for(const legacy of milestones){
+      if(!record.unlocked.includes(legacy.id)||record.claimed.includes(legacy.id))continue;
+      record.giftMail??={};const id='legacy:'+legacy.id;
+      record.giftMail[id]??={title:legacy.name??legacy.id,content:'Phần thưởng mốc đã mở khóa.',sender:'Chùa An Lạc',at:now,source:'milestone',legacyId:legacy.id,reward:legacy.type==='item'?{items:[{itemId:legacy.itemId,quantity:1}]}:{[legacy.type]:legacy.amount}};
+    }
+  }
+  function transferOffline(now=clock()){
+    if(!mailEnabled)return;
+    const changes=[];
+    for(const [key,previous] of Object.entries(records)){
+      const record=migrate(previous,now);
+      if(!Object.values(record.entitlements).some(e=>!e.mailAt&&transferred(e,now))&&!milestones.some(m=>record.unlocked.includes(m.id)&&!record.claimed.includes(m.id)&&!record.giftMail?.['legacy:'+m.id]))continue;
+      markTransfers(record,now);changes.push([key,previous]);records[key]=record;
+    }
+    if(changes.length)try{persist();}catch(error){for(const [key,previous] of changes)records[key]=previous;throw error;}
+  }
+  function mailbox(account,now=clock()){
+    const record=migrate(records[account.profileId],now);markTransfers(record,now);const items=mailEntries(record,now);
+    return {items,attention:items.filter(e=>!e.readAt||e.claimedAt==null).length};
+  }
+  function mailAction(account,command,id){
+    const key=account.profileId,now=clock(),previous=records[key],record=migrate(previous,now);
+    markTransfers(record,now);const items=mailEntries(record,now),grants=[],transactions=[];
+    const selected=command==='all'||command==='deleteRead'?items:items.filter(e=>e.id===id);
+    if(!['all','deleteRead','read','claim'].includes(command)||!selected.length&&['read','claim'].includes(command))return {ok:false,error:'MAIL_NOT_FOUND'};
+    let wallet=state.wallets[key],count=0;
+    for(const mail of selected){
+      const entry=record.entitlements[mail.id]??record.giftMail?.[mail.id];
+      if(command==='deleteRead'){if(entry.mailReadAt!=null&&entry.claimedAt!=null){entry.mailDeletedAt=now;count++;}continue;}
+      entry.mailReadAt??=now;
+      if(command==='read'||entry.claimedAt!=null)continue;
+      const credit=mail.reward,token='mail:'+mail.id;
+      for(const currency of ['copper','silver'])if(credit[currency])transactions.push({id:token+':'+currency,currency,amount:credit[currency]});
+      for(const item of credit.items??[])transactions.push({id:token+':'+item.itemId,itemId:item.itemId,quantity:item.quantity});
+      for(const fruit of credit.fruits??[])transactions.push({id:token+':fruit:'+fruit.fruitId,fruitId:fruit.fruitId,quantity:fruit.quantity});
+      awardXp(record,wallet,credit.xp,now,grants,'mail');entry.claimedAt=now;if(entry.legacyId&&!record.claimed.includes(entry.legacyId))record.claimed.push(entry.legacyId);count++;
+    }
+    if(transactions.length)wallet=shop.stageRewards(account,transactions.map(tx=>({...tx,createdAt:now,reason:'mail'})),wallet);
+    grants.push(...transactions.map(tx=>({...tx,reason:'mail'})));checkAchievements(record,['level'],now,grants);markTransfers(record,now);
+    save(account,{previous,record,grants},wallet);return {ok:true,count,...mailbox(account)};
+  }
+  function gift(account,{id,title,content,sender,reward,adminId}){
+    const key=account.profileId,now=clock(),previous=records[key],record=migrate(previous,now);
+    record.giftMail??={};if(record.giftMail[id])return {ok:true};
+    const transactions=[];for(const currency of ['copper','silver'])if(reward[currency])transactions.push({id:'check:'+id+currency,currency,amount:reward[currency]});
+    for(const item of reward.items??[])transactions.push({id:'check:'+id+item.itemId,itemId:item.itemId,quantity:item.quantity});
+    for(const fruit of reward.fruits??[])transactions.push({id:'check:'+id+fruit.fruitId,fruitId:fruit.fruitId,quantity:fruit.quantity});
+    shop.stageRewards(account,transactions);record.giftMail[id]={title,content,sender,reward,adminId,at:now,...(!transactions.length&&!reward.xp?{claimedAt:now}:{})};
+    save(account,{previous,record,grants:[]});return {ok:true};
   }
 
   function snapshot(account,now=clock()){
@@ -170,17 +236,17 @@ export function createMissions({state,shop,persist,milestones=[],notify,clock=Da
       const claimId=entitlementKey(mission,period),earned=record.entitlements[claimId];
       groups[mission.category].push({...mission,...(earned?rewardOf(earned.mission):{}),claimId,
         progress:earned?mission.target:Math.min(mission.target,value(record,mission,day,week,now)),
-        completed:Boolean(earned),claimed:Boolean(earned?.claimedAt!=null)});
+        completed:Boolean(earned),claimed:Boolean(earned?.claimedAt!=null),transferred:Boolean(earned?.mailAt||earned&&transferred(earned,now))});
     }
     for(const [claimId,earned] of Object.entries(record.entitlements)){
       const {mission,period}=earned;
-      if(earned.claimedAt!=null||period===day.key||period===week.key&&mission.category==='weekly'||period==='lifetime')continue;
+      if(earned.claimedAt!=null||earned.mailAt||transferred(earned,now)||period===day.key||period===week.key&&mission.category==='weekly'||period==='lifetime')continue;
       groups[mission.category].unshift({...mission,claimId,period,progress:mission.target,completed:true,claimed:false});
     }
-    const legacy=milestones.filter(m=>record.unlocked.includes(m.id)&&!record.claimed.includes(m.id));
+    const legacy=milestones.filter(m=>!mailEnabled&&record.unlocked.includes(m.id)&&!record.claimed.includes(m.id));
     return {serverTime:now,resetAt:day.end,weeklyResetAt:week.end,day:day.key,week:week.key,
       totalXp:record.totalXpHundredths/100,...progression(record.totalXpHundredths),balances:shop.view(account).balances,
-      groups,missions:groups.daily,milestones:legacy,xpEffect:wallet?.templeXpEffect?.expiresAt>now?wallet.templeXpEffect:null};
+      groups,missions:groups.daily,milestones:legacy,mailAttention:mailEnabled?mailbox(account,now).attention:0,xpEffect:wallet?.templeXpEffect?.expiresAt>now?wallet.templeXpEffect:null};
   }
 
   function save(account,result,wallet){
@@ -228,7 +294,9 @@ export function createMissions({state,shop,persist,milestones=[],notify,clock=Da
     const key=account.profileId,now=clock(),previous=records[key],record=migrate(previous,now);
     const earned=Object.hasOwn(record.entitlements,id)?record.entitlements[id]:null;
     const legacy=milestones.find(m=>m.id===id&&record.unlocked.includes(m.id));
+    if(legacy&&mailEnabled)return {ok:false,error:'MAIL_TRANSFERRED'};
     if(!earned&&!legacy)return {ok:false,error:'MILESTONE_LOCKED'};
+    if(earned&&(earned.mailAt||transferred(earned,now)))return {ok:false,error:'MAIL_TRANSFERRED'};
     if(earned?.claimedAt!=null||legacy&&record.claimed.includes(id))return {ok:false,error:'MILESTONE_CLAIMED'};
     const grants=[],transactions=[];
     const credit=earned?rewardOf(earned.mission):legacy.type==='item'?{items:[{itemId:legacy.itemId,quantity:1}]}:{[legacy.type]:legacy.amount};
@@ -322,6 +390,6 @@ export function createMissions({state,shop,persist,milestones=[],notify,clock=Da
   }
 
   return {snapshot,record:recordEvent,reset:(account,now)=>recordEvent(account,null,null,now),
-    setPresence,removePresence,checkpoint,claim,stageActivity};
+    setPresence,removePresence,checkpoint,claim,stageActivity,mailbox,mailAction,gift,transferOffline};
 }
 

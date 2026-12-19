@@ -170,7 +170,10 @@ export function createShop({state,persist,isPrivileged,incenseRefresh='refresh'}
     const recorded=new Set(next.transactions.map(transaction=>transaction.id));
     for(const grant of grants){
       if(recorded.has(grant.id))continue;
-      if(grant.itemId){
+      if(grant.fruitId){
+        if(!seedById.get(grant.fruitId)?.fruits||!positive(grant.quantity))throw Error('INVALID_REWARD');
+        const total=(next.templeFruits?.[grant.fruitId]??0)+grant.quantity;if(!positive(total))throw Error('INVALID_REWARD');next.templeFruits={...next.templeFruits,[grant.fruitId]:total};
+      }else if(grant.itemId){
         const item=templeItems.get(grant.itemId),quantity=grant.quantity??1;
         if(!positive(quantity)||!item&&!byId.has(grant.itemId))throw Error('INVALID_REWARD');
         if(['offering','garden'].includes(item?.kind)){

@@ -19,13 +19,13 @@ function fixture(){
   return {temple,shop,storage,player,options,now:()=>now,saved:()=>saved,tick(ms){now+=ms;temple.tick(now,()=>{});}};
 }
 
-test('pond release uses the current edge point, starts at hand contact, drifts for a full persistent day',()=>{
+test('pond release approaches the nearest edge point, starts at hand contact, drifts for a full persistent day',()=>{
   const f=fixture(),{temple,player,shop}=f;
   assert.ok(shop.purchaseTemple(owner,'temple_lotus_lantern','new-lantern-24h').ok);
   assert.ok(temple.begin(player,{id:'pond-lotus',wish:'Binh an'}).ok);
   const action=temple.snapshot().actions[0];
-  assert.equal(action.target.x,player.x);assert.equal(action.target.z,player.z);
-  assert.equal(action.route,undefined);
+  assert.ok(Math.hypot(action.target.x-player.x,action.target.z-player.z)<.3);
+  assert.ok(action.route?.length);
   f.tick(500+TEMPLE_LANTERN_CONTACT);
   const record=temple.snapshot().lanterns[0];
   assert.equal(record.expiresAt-record.at,DEFAULT_TEMPLE_LANTERN_LIFETIME);

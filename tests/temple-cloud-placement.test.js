@@ -1,0 +1,5 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {TEMPLE_PADS,TEMPLE_OUTDOOR_PADS,TEMPLE_POND,templeWeaponPlacement,templeBlocked,templeGround,templeLanternEdge} from '../public/js/temple-layout.js';
+test('all four hundred cushions have an upright weapon spot on valid ground outside their boundary',()=>{for(const pad of [...TEMPLE_PADS,...TEMPLE_OUTDOOR_PADS]){const spot=templeWeaponPlacement(pad,pad.rotation,{},'owner');assert.ok(spot,pad.id);assert.ok(Math.hypot(spot.x-pad.x,spot.z-pad.z)>=1);assert.equal(spot.y,templeGround(spot.x,spot.z));assert.ok(!templeBlocked(spot.x,spot.z,.29));}});
+test('lantern approach uses nearby radial edge on all sides of the pond',()=>{for(let i=0;i<32;i++){const a=i*Math.PI/16,point={x:TEMPLE_POND.x+(TEMPLE_POND.radius+3)*Math.cos(a),z:TEMPLE_POND.z+(TEMPLE_POND.radius+3)*Math.sin(a)},edge=templeLanternEdge(point);assert.ok(edge,i);assert.ok(Math.hypot(edge.x-point.x,edge.z-point.z)<3);assert.ok(Math.abs(Math.hypot(edge.x-TEMPLE_POND.x,edge.z-TEMPLE_POND.z)-TEMPLE_POND.radius-.49)<1e-6);assert.ok(!templeBlocked(edge.x,edge.z));}});

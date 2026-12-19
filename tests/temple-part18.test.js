@@ -38,7 +38,7 @@ test('floating lantern consumes only at contact, protects private wishes and sur
   s.tick(500+TEMPLE_LANTERN_CONTACT);
   assert.equal(shop.offeringQuantity(owner,item),0);
   const [lamp]=temple.snapshot().lanterns;
-  assert.deepEqual(Object.keys(lamp).sort(),['at','expiresAt','id','launch','releasedAt','station']);
+  assert.deepEqual(Object.keys(lamp).sort(),['at','characterName','expiresAt','id','launch','releasedAt','station']);
   assert.equal(lamp.expiresAt-lamp.at,8000);
   assert.equal(state.templeLanterns[0].wish,'Bình an •••');
   assert.equal(state.templeLanterns[0].ownerProfileId,owner.profileId);
