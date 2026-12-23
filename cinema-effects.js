@@ -1,3 +1,4 @@
+import {isT1Template} from './public/js/private-cinema-layout.js';
 import {randomUUID,randomInt} from 'node:crypto';
 import {t1SideRailBlocked} from './public/js/oxygen.js';
 import {SEAT_IDS,seatPosition,OUTDOOR_SEAT_EDGE_X,INDOOR_CHAIR_HALF_WIDTH,
@@ -73,7 +74,7 @@ function navigation(layout){
     const rect=(point,w,front,back=front)=>Math.abs(x-point.x)<w+radius&&
       z-point.z>-front-radius&&z-point.z<back+radius;
     if(Math.abs(x)>layout.halfWidth-radius||z<layout.screenZ+.88||z>layout.rear-.43)return true;
-    if(layout.id==='t1'&&t1SideRailBlocked(x,z,radius))return true;
+    if(isT1Template(layout.id)&&t1SideRailBlocked(x,z,radius))return true;
     if(layout.cannons.some(c=>rect(c,.39,.35))||layout.floorLuminaires.some(lamp=>rect(lamp,.55,.35)))return true;
     if(layout.outdoor){
       if(layout.speakers.some(speaker=>rect(speaker,speaker.w,speaker.depth))||
@@ -460,5 +461,9 @@ export function createCinemaEffects({moderation,rooms,send,notifyPermissions,whe
     const time=now();
     for(const state of states.values())tickRoom(state,time,dt);
   }
-  return {snapshot,adminState,permissions,configure,tick};
+  function addRoom(id){
+    const layout=effectsLayout(id);
+    states.set(id,{layout,config:{lighting:{on:true,rank:0},spotlight:{on:false,rank:0,target:null},hostConfetti:false,grants:{}},robot:{...layout.dock,state:'charging',changedAt:now(),speed:0,door:0},run:null,papers:[],remaining:new Map(),route:[],collections:new Map(),pendingCollections:[],robotFrames:[],publishedAt:0});
+  }
+  return {snapshot,adminState,permissions,configure,tick,addRoom,removeRoom:id=>states.delete(id)};
 }

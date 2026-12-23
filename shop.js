@@ -2,6 +2,7 @@ import {randomUUID} from 'node:crypto';
 import {EVENT_ITEMS} from './public/js/event-items.js';
 import {TEMPLE_MERCHANDISE,isTempleGear} from './public/js/temple-merchandise.js';
 import {missionPeriod} from './missions.js';
+import {templePlantDisplayPlot,assignTempleGardenPlots} from './public/js/temple-layout.js';
 import {MISSIONS} from './mission-config.js';
 
 const bundles={
@@ -218,14 +219,25 @@ export function createShop({state,persist,isPrivileged,incenseRefresh='refresh'}
     return result.ok?{ok:true,...viewGarden(account)}:result;
   }
 
+  function reassignGardenPlots(){
+    const previous=state.templePlants,next=assignTempleGardenPlots(previous);
+    if(next===previous)return true;
+    state.templePlants=next;
+    try{persist();return true;}catch{state.templePlants=previous;return false;}
+  }
+
   function plantSeed(account,seedId,plotId,plantedAt,stageActivity,transactionId=`${plotId}:${plantedAt}`){
-    const seed=seedById.get(seedId),id=account?.profileId,wallet=state.wallets[id],plants=state.templePlants;
+    const seed=seedById.get(seedId),id=account?.profileId,wallet=state.wallets[id];
+    if(!reassignGardenPlots())return failure('PERSISTENCE_FAILED');
+    const plants=state.templePlants,plot=templePlantDisplayPlot(plotId);
+    if(!plot)return failure('INVALID_ITEM');
+    if(Object.values(plants??{}).some(plant=>templePlantDisplayPlot(plant)?.id===plot.id))return failure('TEMPLE_OCCUPIED');
     if(!wallet)return failure('AUTH_REQUIRED');
     const admin=templeAdmin(account),count=plantingCount(account,plantedAt);
     if(count>=3)return failure('TEMPLE_PLANT_LIMIT');
     if(!seed||!admin&&!wallet.templeSeeds?.[seedId])return failure('TEMPLE_NO_SEED');
     if(plants?.[plotId]||wallet.transactions?.some(tx=>tx.id===transactionId&&tx.type==='temple_plant'))return failure('TEMPLE_OCCUPIED');
-    const plant={plotId,seedId,plantedAt,growthMs:seed.growthMs,ownerProfileId:id,
+    const plant={plotId,displayPlotId:plot.id,seedId,plantedAt,growthMs:seed.growthMs,ownerProfileId:id,
       expiresAt:plantedAt+seed.growthMs,fruits:seed.fruits};
     const next={...wallet,templePlanting:{day:missionPeriod(plantedAt).key,count:count+1},
       transactions:[...(wallet.transactions??[]),{id:transactionId,type:'temple_plant',plotId,seedId,createdAt:plantedAt}]};
@@ -240,7 +252,7 @@ export function createShop({state,persist,isPrivileged,incenseRefresh='refresh'}
     return {ok:true,plant,...viewGarden(account,plantedAt)};
   }
 
-  const plantExpiry=plant=>plant.expiresAt??(plant.plantedAt+86_400_000);
+  const plantExpiry=plant=>plant.expiresAt??(plant.plantedAt+(plant.growthMs??86_400_000));
   function reconcileHarvest(now){
     const plants=state.templePlants,expired=Object.values(plants??{}).filter(p=>plantExpiry(p)<=now);
     if(!expired.length)return [];
@@ -292,5 +304,5 @@ export function createShop({state,persist,isPrivileged,incenseRefresh='refresh'}
   }
   return {catalog,start,view,purchase,stageRewards,stageStartingWallet,viewGarden,purchaseSeed,plantSeed,viewTemple,purchaseTemple,
     templeItems:[...templeItems.values()],canUseOffering,offeringQuantity,stageTempleWelcome,templeOwned,templeAdmin,useOffering,
-    plantExpiry,reconcileHarvest,exchangeFruit,harvestNotices,acknowledgeHarvest};
+    plantExpiry,reconcileHarvest,reassignGardenPlots,exchangeFruit,harvestNotices,acknowledgeHarvest};
 }

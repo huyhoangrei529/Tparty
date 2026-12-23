@@ -1,3 +1,4 @@
+import {cinemaTemplate} from './public/js/private-cinema-layout.js';
 import {randomUUID} from 'node:crypto';
 import {t1SideRailBlocked} from './public/js/oxygen.js';
 import {t1DoorWallBlocked} from './public/js/t1-doors.js';
@@ -32,7 +33,7 @@ const seatBoxes = Object.fromEntries(CINEMA_ROOM_IDS.map(roomId=>[
 function floorAt(roomId,x,z){
   if(roomId==='plaza')return 0;
   if(roomId==='t1'&&inIcu(x,z))return 0;
-  return roomId==='outdoor'?outdoorGroundHeight(x,z,true):indoorWorldFloor(x,z,roomId,true);
+  return cinemaTemplate(roomId)==='outdoor'?outdoorGroundHeight(x,z,true):indoorWorldFloor(x,z,roomId,true);
 }
 
 export function chairEnvironmentBlocked(roomId,x,z,r=CHAIR_COLLISION_RADIUS){
@@ -41,9 +42,9 @@ export function chairEnvironmentBlocked(roomId,x,z,r=CHAIR_COLLISION_RADIUS){
     return Math.abs(x)+r>PLAZA_BUILDING_INNER_X||z-r<PLAZA_REAR_WALK_LIMIT||z+r>PLAZA_FRONT_BOUNDARY||
       plazaFurnitureBlocked(x,z,r)||rectangle(0,-16,3,1.5)||rectangle(0,0,1.5,1.5);
   }
-  if(!seatBoxes[roomId])return true;
-  if(seatBoxes[roomId].some(seat=>Math.abs(x-seat.x)<seat.half+r&&z-seat.z>-seat.front-r&&z-seat.z<seat.rear+r))return true;
-  if(roomId==='outdoor'){
+  if(!seatBoxes[cinemaTemplate(roomId)])return true;
+  if(seatBoxes[cinemaTemplate(roomId)].some(seat=>Math.abs(x-seat.x)<seat.half+r&&z-seat.z>-seat.front-r&&z-seat.z<seat.rear+r))return true;
+  if(cinemaTemplate(roomId)==='outdoor'){
     if(x-r<OUTDOOR_WORLD_MIN_X||x+r>OUTDOOR_FLOOR_HALF_WIDTH||z-r<OUTDOOR_DECK_START||z+r>OUTDOOR_DECK_END||
         isOutdoorRockBlocked(x,z,r))return true;
     return [[0,0],[-r,0],[r,0],[0,-r],[0,r],[-r*.7,-r*.7],[-r*.7,r*.7]].some(([dx,dz])=>
@@ -143,7 +144,7 @@ export function createEventEquipment({rooms,moderation,floorEquipment=()=>[],doo
       cinemas:moderation.isPrivileged(actor)?CINEMA_ROOM_IDS.map(id=>{
       const room=rooms.get(id), state=layout(room);
       return {id,enabled:state.enabled,remaining:state.remaining,
-        allocations:state.chairs.filter(chair=>chair.source==='public').map(chair=>({id:chair.id,owner:room.players.get(chair.ownerId)?.name||'Khách',
+        allocations:state.chairs.filter(chair=>chair.source==='public').map(chair=>({id:chair.id,owner:room.players.get(chair.ownerId)?.name||'KhÃ¡ch',
           occupied:!!chair.occupant,spawning:!!chair.portal}))};
     }):[]};
   }
@@ -510,5 +511,5 @@ export function createEventEquipment({rooms,moderation,floorEquipment=()=>[],doo
       if(broadcastFrame&&dirtyMotion.delete(room.id))sendRoom(room.id,'event:chairs',layout(room));
     }
   }
-  return {availability,itemAvailability,layout,adminState,configure,onJoin,onLeave,handle,unequip,controls,blocksWalk,tick,reconcileEntitlements};
+  return {availability,itemAvailability,layout,adminState,configure,onJoin,onLeave,handle,unequip,controls,blocksWalk,tick,reconcileEntitlements,addRoom:id=>fleets.set(id,new Map()),removeRoom:id=>fleets.delete(id)};
 }

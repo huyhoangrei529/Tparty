@@ -10,6 +10,7 @@
     "assets:temple": "node scripts/build-temple-thumbnails.mjs"
   },
   "dependencies": {
+    "chess.js": "^1.4.0",
     "express": "^4.21.2",
     "google-auth-library": "^10.9.1",
     "ipaddr.js": "^2.5.0",
@@ -17,7 +18,9 @@
     "nodemailer": "^10.6.1",
     "proxy-addr": "^2.0.8",
     "socket.io": "^4.8.1",
-    "three": "^0.180.0"
+    "stockfish": "^19.0.2",
+    "three": "^0.180.0",
+    "xiaokuihua-engine-xiangqi": "^1.0.1"
   },
   "engines": {
     "node": ">=20"

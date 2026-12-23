@@ -14,7 +14,7 @@ export function createOxygenEquipment({room,send,commitSeat,leaveSeat,refreshSea
   const held=new Map();
   let revision=0;
   const stateFor=player=>held.get(player?.id);
-  const snapshot=()=>({roomId:'t1',time:now(),revision,cylinders:[...cylinders.values()].map(state=>({...state}))});
+  const snapshot=()=>({roomId:room.id,time:now(),revision,cylinders:[...cylinders.values()].map(state=>({...state}))});
   const publish=()=>{revision++;send(snapshot());};
   const set=(state,phase,time,changes)=>Object.assign(state,{phase,startedAt:time,until:null,pending:null},changes);
   const reset=state=>{

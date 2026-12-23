@@ -1,11 +1,11 @@
 import {randomUUID,randomInt} from 'node:crypto';
-import {TEMPLE_ALTAR_OFFERINGS,templePlantDisplayPlot,TEMPLE_SWEEP_RADIUS,TEMPLE_RIBBON_SLOTS,TEMPLE_STATIONS,TEMPLE_PLANT_GARDENS,TEMPLE_PLOTS,
+import {TEMPLE_ALTAR_OFFERINGS,templePlantDisplayPlot,templeGardenNear,assignTempleGardenPlots,TEMPLE_SWEEP_RADIUS,TEMPLE_RIBBON_SLOTS,TEMPLE_STATIONS,TEMPLE_PLANT_GARDENS,TEMPLE_PLOTS,
   TEMPLE_WALK_BOUNDS,TEMPLE_OUTDOOR_INCENSE,templePad,templeBlocked,templeGround,templeIncenseReserved,templeIncenseSite,templeLeaves,templeNearRibbon,templeOfferingBlocked,templeReserved,templeStation} from './public/js/temple-layout.js';
 import {TEMPLE_ACTIVITY_LENGTH,TEMPLE_BEAT,TEMPLE_FORTUNES,TEMPLE_RHYTHM_MS,sampleTempleAction,templeEase,templeRhythm,templeRitualTargets,templeSweepStroke} from './public/js/temple-activities.js';
 import {TEMPLE_SWEEP_PLAYERS,TEMPLE_SWEEP_MS,TEMPLE_LEAF_COOLDOWN,TEMPLE_TOOL_COOLDOWN,
   TEMPLE_SHAKE_TARGET,TEMPLE_FISH_CAST_MS,TEMPLE_BELL_IMPACT,TEMPLE_DRUM_IMPACT,TEMPLE_DRUM_STRIKES,TEMPLE_RIBBON_ATTACH,TEMPLE_INCENSE_PLACE,
   TEMPLE_RIBBON_LIFETIME,TEMPLE_LANTERN_CONTACT,DEFAULT_TEMPLE_LANTERN_LIFETIME,ALTAR_OFFERING_CONTACT,
-  TEMPLE_SWEEP_READY,TEMPLE_SWEEP_RETURN,TEMPLE_FISH_HOOK_MS,TEMPLE_FISH_FIGHT_MS,TEMPLE_PATRIARCH_BOWS,TEMPLE_PATRIARCH_BOW_TIMING,templeFishingPhase,templeAdvanceFishing} from './public/js/temple-rules.js';
+  TEMPLE_SWEEP_READY,TEMPLE_SWEEP_RETURN,TEMPLE_FISH_HOOK_MS,TEMPLE_FISH_FIGHT_MS,TEMPLE_PATRIARCH_START,TEMPLE_PATRIARCH_CYCLE,templeFishingPhase,templeAdvanceFishing} from './public/js/temple-rules.js';
 import {planTapRoute} from './public/js/scene-touch.js';
 import {TEMPLE_POND_ACTIONS,templePondEdge,templeLanternEdge,templePondReserved,templeWeaponPlacement} from './public/js/temple-layout.js';
 import {templeLanternLaunch} from './public/js/temple-lantern.js';
@@ -26,7 +26,6 @@ export function createTempleSystem({room,emit,notify,filter,npcBlocked=()=>false
   const flowerLife=Number.isSafeInteger(flowerLifetime)&&flowerLifetime>0?flowerLifetime:600_000;
   const stations=Object.create(null),actions=new Map(),effects=[],cooldowns=Object.create(null);
   const standingPads=Object.create(null);
-  const bowDuration=TEMPLE_PATRIARCH_BOW_TIMING.reduce((total,value)=>total+value,0);
   const rhythm=new Map(),privateActions=new Map(),guestRibbons=new Map();
   const sweeping=new Map(TEMPLE_SHEDDING_TREES.map(tree=>[tree.id,
     {tree,players:new Set(),cycle:1,closed:false,cooldownUntil:0,leaves:templeLeaves(tree).map((leaf,i,all)=>i>=all.length-3?{...leaf,fallAt:epoch+5500+(i-all.length+3)*9000+tree.seed%4300}:leaf),moves:{}}]));
@@ -49,21 +48,22 @@ export function createTempleSystem({room,emit,notify,filter,npcBlocked=()=>false
   offeringExpiry();
   let nextHarvest=Infinity;
   let indexedPlants,visiblePlants=[],gardenCounts=new Map(),profilePlants=new Map();
-  const publicPlant=plant=>({plotId:plant.plotId,seedId:plant.seedId,plantedAt:plant.plantedAt,
-    growthMs:86_400_000,expiresAt:plant.expiresAt??plant.plantedAt+86_400_000});
+  const publicPlant=plant=>({plotId:plant.plotId,displayPlotId:templePlantDisplayPlot(plant)?.id??null,seedId:plant.seedId,plantedAt:plant.plantedAt,
+    growthMs:plant.growthMs??86_400_000,expiresAt:plant.expiresAt??plant.plantedAt+(plant.growthMs??86_400_000)});
   function indexPlants(){
     if(indexedPlants===storage.templePlants)return;
+    if(shop&&!shop.reassignGardenPlots())return;
     indexedPlants=storage.templePlants;
+    const records=shop?indexedPlants:assignTempleGardenPlots(indexedPlants);
     nextHarvest=Infinity;
     const visibleByPlot=new Map();gardenCounts=new Map();profilePlants=new Map();
-    for(const plant of Object.values(indexedPlants??{})){
+    for(const plant of Object.values(records??{})){
       if(shop)nextHarvest=Math.min(nextHarvest,shop.plantExpiry(plant));
-      const plot=templePlantDisplayPlot(plant.plotId);
-      if(!plot)continue;
-      const previous=visibleByPlot.get(plot.id);
-      if(!previous||plant.plantedAt>previous.plantedAt||plant.plantedAt===previous.plantedAt&&plant.plotId>previous.plotId)visibleByPlot.set(plot.id,plant);
-      gardenCounts.set(plot.garden,(gardenCounts.get(plot.garden)??0)+1);
-      const ownerKey=plant.ownerProfileId+'/'+plot.garden;
+      const plot=templePlantDisplayPlot(plant),garden=plot?.garden??templePlantDisplayPlot(plant.plotId)?.garden;
+      if(!garden)continue;
+      if(plot)visibleByPlot.set(plot.id,plant);
+      gardenCounts.set(garden,(gardenCounts.get(garden)??0)+1);
+      const ownerKey=plant.ownerProfileId+'/'+garden;
       if(!profilePlants.has(ownerKey))profilePlants.set(ownerKey,[]);
       profilePlants.get(ownerKey).push(plant);
     }
@@ -79,8 +79,8 @@ export function createTempleSystem({room,emit,notify,filter,npcBlocked=()=>false
         sweeping.delete(template.id);
       }
       if(!plant||plant.seedId==='lotus'||sweeping.has(template.id))continue;
-      const heights={sapling:.79,bamboo:1.62,pine:1.83,bougainvillea:.85};
-      const tree={...template,trunkHeight:heights[plant.seedId]??1.7,growthAt:plant.plantedAt,style:plant.seedId,petalColor:flowerColors[plant.seedId]};
+      const heights={sapling:.90,bamboo:1.71,pine:1.83,bougainvillea:.71,parasol:2.56,sala:2.26,apricot:1.99,peach:1.99,frangipani:1.99};
+      const tree={...template,trunkHeight:heights[plant.seedId]??1.7,growthAt:plant.plantedAt,growthMs:plant.growthMs,style:plant.seedId,petalColor:flowerColors[plant.seedId]};
       sweeping.set(tree.id,{tree,plantId:`${plant.plotId}:${plant.plantedAt}`,players:new Set(),cycle:1,closed:false,cooldownUntil:0,
         leaves:templeLeaves(tree).map((leaf,i)=>({...leaf,fallAt:clock()+2500+i*220})),moves:{}});
     }
@@ -94,7 +94,7 @@ export function createTempleSystem({room,emit,notify,filter,npcBlocked=()=>false
     ribbons:activeRibbons(now).map(r=>({id:r.id,slot:r.slot,at:r.createdAt??r.at,expiresAt:expires(r)}))};};
   const publish=()=>emit(snapshot());
   const near=(player,spot,pad=.12)=>spot&&Math.hypot(player.x-spot.x,player.z-spot.z)<=spot.radius+pad;
-  const busy=player=>player.templeAction||player.meditation||player.seated||player.wheelchairId||player.icuBed||
+  const busy=player=>clock()<(player.templeWeaponRecoveryUntil??0)||player.templeAction||player.meditation||player.seated||player.wheelchairId||player.icuBed||
     player.seatAction||player.doorAction||player.meditationFootwear&&!player.meditationFootwear.bare;
   function lanternStock(player,id){
     const spot=Object.hasOwn(TEMPLE_STATIONS,id)?TEMPLE_STATIONS[id]:null;
@@ -108,6 +108,7 @@ export function createTempleSystem({room,emit,notify,filter,npcBlocked=()=>false
   function release(player,broadcast=true){
     const action=actions.get(player?.id);
     if(!action)return false;
+    if(player.templeGear?.weapon&&action.weaponGround&&clock()>=action.arriveAt)player.templeWeaponRecoveryUntil=clock()+950;
     if(room.players.has(player.id)&&!TEMPLE_ALTAR_OFFERINGS[action.id]&&!['incense','hallIncense'].includes(action.kind))placeOffering(player,action,clock());
     if(action.kind==='sweep'){
       const batch=sweeping.get(action.id);batch.players.delete(player.id);sweepDone(batch,clock());
@@ -220,6 +221,12 @@ export function createTempleSystem({room,emit,notify,filter,npcBlocked=()=>false
       if(incenseSteps){
         action.target=target;action.incenseSteps=incenseSteps;
         action.contactAt=arriveAt+8530;
+      }else{
+        const to={x:spot.x-.36,z:spot.z,face:spot.face};
+        if(templeBlocked(to.x,to.z,.31)||npcBlocked(to.x,to.z,.31,player)||
+          templeReserved(to.x,to.z,.31,occupancy,player.id,player)||
+          [...room.players.values()].some(p=>p!==player&&Math.hypot(p.x-to.x,p.z-to.z)<.66))return fail('TEMPLE_OCCUPIED');
+        action.indoorIncenseApproach={from:spot,to};
       }
     }
     if(Number.isInteger(ribbonSlot)){
@@ -253,7 +260,7 @@ export function createTempleSystem({room,emit,notify,filter,npcBlocked=()=>false
     }
     player.templeAction=action.token;publish();
   }
-  function beginStanding(player,kind){
+  function beginStanding(player,kind,validateOnly=false){
     const {incense,prayer,cushions,face,standingPrayer}=templeRitualTargets(player),now=clock();
     if(kind==='prayer'&&(!prayer||incense))return fail('TEMPLE_DISTANCE');
     const blocked=(x,z)=>templeBlocked(x,z)||npcBlocked(x,z,.31,player)||templeReserved(x,z,.31,occupancy,player.id,player)||
@@ -277,8 +284,9 @@ export function createTempleSystem({room,emit,notify,filter,npcBlocked=()=>false
     if(!pad)length=0;
     const arriveAt=now+Math.max(350,length*640);
     const action={id:pad?.id??kind,kind,token:randomUUID(),playerId:player.id,x:player.x,z:player.z,rotation:player.rotation??face,
-      target,route:path,padId:pad?.id,weaponGround:templeWeaponPlacement(target,target.face,occupancy,player.id),startedAt:now,arriveAt,performAt:arriveAt};
+      target,route:path,padId:pad?.id,weaponGround:templeWeaponPlacement(target,target.face,occupancy,player.id,null,blocked),startedAt:now,arriveAt,performAt:arriveAt+(player.templeGear?.weapon?950:0)};
     if(player.templeGear?.weapon&&!action.weaponGround)return fail('TEMPLE_OCCUPIED');
+    if(validateOnly)return {ok:true};
     activate(player,action);return {ok:true,token:action.token};
   }
   function reshapeRibbon(player,action,at){
@@ -492,20 +500,21 @@ export function createTempleSystem({room,emit,notify,filter,npcBlocked=()=>false
   }
   function gardenInRange(player,id){
     const garden=TEMPLE_PLANT_GARDENS.find(g=>g.id===id);
-    return garden&&(near(player,TEMPLE_STATIONS[id],.1)||Math.abs(player.x-garden.x)<garden.halfX&&Math.abs(player.z-garden.z)<garden.halfZ)?garden:null;
+    return garden&&(near(player,TEMPLE_STATIONS[id],.1)||templeGardenNear(garden,player))?garden:null;
   }
   function garden(player,data){
     if(!shop||!gardenInRange(player,data.id))return fail('TEMPLE_DISTANCE');
     const account=accountFor(player);
     indexPlants();
-    const shown=new Set(visiblePlants.map(plant=>templePlantDisplayPlot(plant.plotId)?.id));
+    if(indexedPlants!==storage.templePlants)return fail('PERSISTENCE_FAILED');
+    const shown=new Set(visiblePlants.map(plant=>templePlantDisplayPlot(plant)?.id));
     const plots=TEMPLE_PLOTS.filter(p=>p.garden===data.id).map(p=>({...p,
       state:stations[p.id]?'reserved':shown.has(p.id)?'planted':'available'}));
     function view(){
       const list=(profilePlants.get(account?.profileId+'/'+data.id)??[]).slice().sort((a,b)=>b.plantedAt-a.plantedAt||b.plotId.localeCompare(a.plotId));
       const size=8,lastPage=Math.max(0,Math.ceil(list.length/size)-1);
       const page=Math.max(0,Math.min(lastPage,Number.isSafeInteger(data.page)?data.page:0));
-      return {plots,totalPlants:gardenCounts.get(data.id)??0,ownedPlants:list.slice(page*size,(page+1)*size)
+      return {plots,totalPlants:gardenCounts.get(data.id)??0,overflowCount:Math.max(0,(gardenCounts.get(data.id)??0)-plots.filter(p=>p.state==='planted').length),ownedPlants:list.slice(page*size,(page+1)*size)
         .map(plant=>({...publicPlant(plant),owner:storage.profiles?.[account?.profileId]?.templeName??player.name})),
         page,lastPage,serverTime:clock()};
     }
@@ -517,7 +526,7 @@ export function createTempleSystem({room,emit,notify,filter,npcBlocked=()=>false
     if(data.command!=='plant')return {ok:true,...shop.viewGarden(account,clock()),...view()};
     if(busy(player))return fail('TEMPLE_BUSY');
     if(!account)return fail('AUTH_REQUIRED');
-    const plot=plots.find(p=>p.id===data.plotId&&p.state!=='reserved');
+    const plot=plots.find(p=>p.id===data.plotId&&p.state==='available');
     if(!plot)return fail('TEMPLE_OCCUPIED');
     const {inventory,seeds,planting,administrator}=shop.viewGarden(account,clock()),seedId=data.seedId;
     if(planting.count>=planting.limit)return fail('TEMPLE_PLANT_LIMIT');
@@ -534,7 +543,7 @@ export function createTempleSystem({room,emit,notify,filter,npcBlocked=()=>false
     const now=clock(),arriveAt=now+Math.max(500,Math.ceil(distance*275));
     const action={id:plot.id,kind:'planting',token:randomUUID(),playerId:player.id,x:player.x,z:player.z,
       rotation:player.rotation,startedAt:now,arriveAt,performAt:arriveAt,route:path,seedId};
-    // Lock the physical planting point for the animation. A logical plant is never overwritten.
+    // Reserve a unique record without reusing an occupied physical plot.
     const plantId=storage.templePlants?.[plot.id]?plot.id+'~'+action.token:plot.id;
     privateActions.set(player.id,{profileId:account.profileId,seedId,plantId,free:administrator});
     activate(player,action);return {ok:true,token:action.token};
@@ -623,7 +632,7 @@ export function createTempleSystem({room,emit,notify,filter,npcBlocked=()=>false
         release(player,false);notify(id,{kind:action.kind,id:action.token,error:'TEMPLE_DISTANCE'});changed=true;continue;
       }
       const incenseContact=action.incenseSteps&&!action.retreat&&now>=action.contactAt;
-      if((action.padId||action.incenseSteps)&&
+      if((action.padId||action.incenseSteps||action.indoorIncenseApproach)&&
         (point.walking||incenseContact)&&!pathClear(player,point,now)){
         if(action.incenseSteps&&action.retreat){
           const safe={x:player.x,z:player.z};action.retreat={...action.retreat,from:safe,to:safe};
@@ -641,8 +650,8 @@ export function createTempleSystem({room,emit,notify,filter,npcBlocked=()=>false
       const kind=action.kind==='hallIncense'?'incense':action.kind;
       const activeUntil=Math.min(now,action.returnAt??now);
       if(kind==='patriarch'){
-        for(let index=action.bowsCompleted??0;index<TEMPLE_PATRIARCH_BOWS.length;index++){
-          const at=action.performAt+TEMPLE_PATRIARCH_BOWS[index]+bowDuration;
+        for(let index=action.bowsCompleted??0;;index++){
+          const at=action.performAt+TEMPLE_PATRIARCH_START+(index+1)*TEMPLE_PATRIARCH_CYCLE;
           if(activeUntil<at||onProgress(player,'bow',action.token+':'+index,at)===null)break;
           action.bowsCompleted=index+1;
         }
@@ -706,7 +715,7 @@ export function createTempleSystem({room,emit,notify,filter,npcBlocked=()=>false
     if(Math.hypot(player.x-x,player.z-z)>.004&&(elapsed<TEMPLE_SWEEP_READY||action.returnAt||action.step||clock()>action.endAt-TEMPLE_SWEEP_RETURN))return false;
     return Math.hypot(x-tree.x,z-tree.z)<=(tree.leafRadius??TEMPLE_SWEEP_RADIUS);
   };
-  return {snapshot,begin,cancel,handleInput,garden,incenseBlocked,
+  return {snapshot,begin,cancel,handleInput,garden,incenseBlocked,validateStanding:(player,kind)=>beginStanding(player,kind,true),
     claimStandingPad(player,id){if(standingPads[id]===player.id){delete standingPads[id];publish();}},lanternStock,useFromInventory,latestRibbon,isSweeping,canMove,release,
     forget(player){
       let changed=release(player,false);
