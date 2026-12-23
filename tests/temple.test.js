@@ -1,12 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Group,Mesh,Texture,Vector3} from 'three';
+import {Box3,Group,Mesh,Texture,Vector3} from 'three';
 import {buildTemplePaving} from '../public/js/temple-courtyard.js';
+import {templeStoneLampPillarGeometry,templeStoneLampVerticalLayout} from '../public/js/temple-monuments.js';
 import {TEMPLE_PADS,TEMPLE_STATIONS,TEMPLE_FLOOR,TEMPLE_STEP,TEMPLE_PROSTRATION_LAYOUT,TEMPLE_GATE_X,TEMPLE_GATE_COLUMNS,
-  TEMPLE_POND,TEMPLE_INCENSE,TEMPLE_OUTDOOR_INCENSE,TEMPLE_SPAWN,TEMPLE_FISH,TEMPLE_WALK_BOUNDS,templeGround,templeBlocked,templeReserved,templeNearby,
+  TEMPLE_POND,TEMPLE_INCENSE,TEMPLE_INCENSE_SITES,templeIncenseSite,TEMPLE_OUTDOOR_INCENSE,TEMPLE_SPAWN,TEMPLE_FISH,TEMPLE_WALK_BOUNDS,templeGround,templeBlocked,templeReserved,templeNearby,
   TEMPLE_BANYAN,TEMPLE_GATE_HEIGHT,TEMPLE_WALL_HEIGHT,TEMPLE_WALLS,TEMPLE_BOUNDS,TEMPLE_PATHS,TEMPLE_ORIGINAL_PATHS,
   TEMPLE_OUTDOOR_PADS,TEMPLE_CUSHION,TEMPLE_GUANYIN,TEMPLE_TOWER,TEMPLE_LATERAL_PATH_END,TEMPLE_TOWER_PATH_END,TEMPLE_LATERAL_PREVIOUS,
-  TEMPLE_BELL,TEMPLE_DRUM,TEMPLE_DRUM_HOLDER,TEMPLE_DRUMSTICK_RESTS,TEMPLE_DRUMSTICK_MODEL,TEMPLE_DRUM_HANDLE_REST_HEIGHT,TEMPLE_PAVILIONS,TEMPLE_COURTS,TEMPLE_COURT_AISLE,TEMPLE_PATH_BRANCHES,templePavilionEntrance,templePavilionRails,templeProstrationLayout,TEMPLE_BANYANS,templeAerialRoots,TEMPLE_SWEEP_RADIUS,templeBambooOriginalHeight,templeLeaves,TEMPLE_PLOTS,
+  TEMPLE_BELL,TEMPLE_DRUM,TEMPLE_DRUM_HOLDER,TEMPLE_DRUMSTICK_RESTS,TEMPLE_DRUMSTICK_MODEL,TEMPLE_DRUM_HANDLE_REST_HEIGHT,TEMPLE_PAVILIONS,TEMPLE_COURTS,TEMPLE_COURT_AISLE,TEMPLE_PATH_BRANCHES,templePavilionEntrance,templePavilionRails,templeProstrationLayout,TEMPLE_BANYANS,templeAerialRoots,TEMPLE_SWEEP_RADIUS,templeBambooOriginalHeight,templeLeaves,TEMPLE_PLOTS,TEMPLE_GARDEN_GRID,assignTempleGardenPlots,
   TEMPLE_COLUMNS,TEMPLE_HALL,TEMPLE_ALTARS,TEMPLE_GALLERIES,TEMPLE_GALLERY_LINKS,TEMPLE_ROOF_CORNER_LANTERNS,templeGalleryRoof,templePavilionRoofs,templePlantDisplayPlot,TEMPLE_HALL_SIDE_END,templeGalleryColumns,TEMPLE_STAIR_WIDTH,TEMPLE_RAILS,TEMPLE_COLUMN_LINES,TEMPLE_COURT_CUSHION,TEMPLE_PLANT_GARDENS,
   TEMPLE_GUANYIN_LAMPS,TEMPLE_TOWER_LAMPS,TEMPLE_STONE_LAMP_HEIGHT,TEMPLE_TREE,TEMPLE_PRAYER_BRANCHES,TEMPLE_PRAYER_TWIGS,TEMPLE_RIBBON_SLOTS,TEMPLE_DECOR_RIBBONS,templeStation,
   TEMPLE_INTERIOR_COLUMN_LINES,TEMPLE_HALL_BAYS,TEMPLE_GATE_LIFT,TEMPLE_GATE_COLUMN_HEIGHTS,TEMPLE_GATE_FOOTING,TEMPLE_GATE_ROOFS} from '../public/js/temple-layout.js';
@@ -149,7 +150,7 @@ test('the central approach stays open and veranda posts, side rails and tower gr
   assert.ok(!templeBlocked(TEMPLE_HALL.front,0));
   const [largest,second]=[...TEMPLE_BANYANS].sort((a,b)=>b.trunkHeight-a.trunkHeight);
   assert.ok(largest.x>40&&second.x>40&&largest.z*second.z<0&&second.trunkHeight>TEMPLE_TREE.trunkHeight);
-  assert.equal(TEMPLE_STONE_LAMP_HEIGHT,2);
+  assert.equal(TEMPLE_STONE_LAMP_HEIGHT,1);
   assert.equal(TEMPLE_GUANYIN.pedestalHeight,2);
   for(const lamp of TEMPLE_GUANYIN_LAMPS){
     assert.ok(Math.abs(templeGround(lamp.x,lamp.z)-.20)<.001);
@@ -166,7 +167,7 @@ test('the central approach stays open and veranda posts, side rails and tower gr
   assert.ok(planTapRoute(gardenStart,outerPlot,templeBlocked,{...TEMPLE_WALK_BOUNDS,step:.82}));
   for(const garden of TEMPLE_PLANT_GARDENS){
     const plots=TEMPLE_PLOTS.filter(p=>p.garden===garden.id);
-    assert.equal(plots.length,15);
+    assert.equal(plots.length,65);
     assert.ok(Math.abs(garden.z)+garden.halfZ<TEMPLE_BOUNDS.maxZ-1.5);
     for(const plot of plots){
       const stance=templeStation(plot.id);
@@ -174,6 +175,26 @@ test('the central approach stays open and veranda posts, side rails and tower gr
       assert.ok(planTapRoute(TEMPLE_STATIONS[garden.id],stance,templeBlocked,TEMPLE_WALK_BOUNDS),plot.id);
     }
   }
+});
+
+test('all stone lantern pillars render at exactly one world unit and meet the raised lantern heads',()=>{
+  assert.equal(TEMPLE_STONE_LAMP_HEIGHT,1);
+  const pillar=templeStoneLampPillarGeometry();pillar.computeBoundingBox();
+  assert.equal(pillar.boundingBox.min.y,0);
+  assert.equal(pillar.boundingBox.max.y,TEMPLE_STONE_LAMP_HEIGHT);
+  assert.equal(pillar.boundingBox.max.y-pillar.boundingBox.min.y,1);
+  const positions=[...TEMPLE_GUANYIN_LAMPS,...TEMPLE_TOWER_LAMPS];
+  assert.equal(positions.length,16);
+  const layout=templeStoneLampVerticalLayout(8.4/6*.84);
+  const worldPillar=new Mesh(pillar);worldPillar.position.y=layout.baseY;worldPillar.updateMatrixWorld(true);
+  const bounds=new Box3().setFromObject(worldPillar);
+  assert.equal(bounds.min.y,.20);
+  assert.equal(bounds.max.y,1.20);
+  assert.ok(Math.abs(layout.pillarTopY-layout.headBottomY)<1e-12);
+  assert.ok(layout.glassCenterY>layout.headBottomY&&layout.glassCenterY<layout.headTopY);
+  assert.ok(Math.abs(layout.glassCenterY-(layout.pillarTopY+(5.09-4.72)*(8.4/6*.84)))<1e-12);
+  assert.ok(layout.headTopY>layout.pillarTopY);
+  assert.ok(positions.every(({x,z})=>Number.isFinite(x)&&Number.isFinite(z)));
 });
 
 test('reservations are exclusive, cancelable, and carry sampled positions for late viewers',()=>{
@@ -433,6 +454,26 @@ test('prayer chooses the shortest reachable pad, kneels and keeps the pad occupi
   assert.equal(temple.canMove(owner,owner.x,owner.z),true);
   Object.assign(visitor,TEMPLE_STATIONS.incense);
   assert.equal(temple.begin(visitor,{id:'prayer'}).error,'TEMPLE_DISTANCE');
+});
+
+test('patriarch bows continue beyond thirty cycles and stop without awarding an incomplete bow',()=>{
+  const bows=[],s=setup({onProgress:(_player,event,id)=>{if(event==='bow')bows.push(id);}}),{owner,temple}=s;
+  const pad=TEMPLE_OUTDOOR_PADS[53];
+  Object.assign(owner,{x:pad.x,z:pad.z,rotation:pad.rotation});
+  const result=temple.begin(owner,{id:'patriarch'});
+  assert.ok(result.ok);
+  const [action]=temple.snapshot().actions;
+  s.advance(action.performAt-s.clock()+1450+30*2270+400);
+  assert.equal(bows.length,30);
+  assert.equal(temple.snapshot().actions[0].token,result.token);
+  const before=sampleTemplePerformance(action,{position:new Vector3(pad.x,pad.ground,pad.z),rotation:{y:pad.rotation}},action.performAt+1450+2270*30-1);
+  const after=sampleTemplePerformance(action,{position:new Vector3(pad.x,pad.ground,pad.z),rotation:{y:pad.rotation}},action.performAt+1450+2270*30+1);
+  assert.ok(Math.abs(before.pose.leanX-after.pose.leanX)<.001);
+  assert.ok(temple.cancel(owner).ok);
+  s.advance(1350);
+  assert.equal(bows.length,30);
+  assert.equal(new Set(bows).size,30);
+  assert.equal(temple.snapshot().actions.length,0);
 });
 
 test('prayer selects a direct farther cushion over a closer cushion behind a detour',()=>{
@@ -809,39 +850,118 @@ test('the gate rise, gate clearances and transverse gallery widening follow fixe
   }
 });
 
-test('a full garden saves an extra plant without replacing an occupied record or overselling seeds',()=>{
+test('full gardens reject duplicate planting and migrate old overflow without losing records',()=>{
   const account={accountId:'a',profileId:'profile-a'},garden='garden-1';
   const occupied=TEMPLE_PLOTS.filter(p=>p.garden===garden);
-  const originals=Object.fromEntries(occupied.map((p,i)=>[p.id,{plotId:p.id,seedId:'lotus',plantedAt:i,growthMs:420_000,ownerProfileId:'prior-owner'}]));
+  const originals=Object.fromEntries(occupied.map((p,i)=>[p.id,{plotId:p.id,seedId:'lotus',plantedAt:i+100_000,growthMs:420_000,ownerProfileId:'prior-owner'}]));
+  const legacyId=occupied[0].id+'~legacy';
+  originals[legacyId]={plotId:legacyId,seedId:'peach',plantedAt:100_100,growthMs:86_400_000,ownerProfileId:'prior-owner'};
   const storage={wallets:{'profile-a':{coins:75,transactions:[],templeSeeds:{lotus:2}}},templePlants:structuredClone(originals)};
-  let saved,fail=false;
-  function persist(){if(fail)throw Error('test write failure');saved=structuredClone(storage);}
+  let saved;
+  function persist(){saved=structuredClone(storage);}
   const shop=createShop({state:storage,persist,isPrivileged:()=>false});
   const s=setup({storage,shop,accountFor:p=>p.id==='a'?account:null,persist});
   Object.assign(s.owner,TEMPLE_STATIONS[garden]);
   const offer=s.temple.garden(s.owner,{id:garden});
-  assert.equal(offer.totalPlants,15);
+  assert.equal(offer.totalPlants,66);
+  assert.equal(offer.overflowCount,1);
   assert.ok(offer.plots.every(p=>p.state==='planted'));
-  const plot=occupied[0],command={id:garden,plotId:plot.id,command:'plant',seedId:'lotus'};
-  assert.ok(s.temple.garden(s.owner,command).ok);
-  assert.equal(s.temple.garden(s.owner,command).error,'TEMPLE_BUSY');
+  assert.equal(s.temple.garden(s.owner,{id:garden,plotId:occupied[0].id,command:'plant',seedId:'lotus'}).error,'TEMPLE_OCCUPIED');
   assert.equal(storage.wallets[account.profileId].templeSeeds.lotus,2);
-  fail=true;s.advance(12_000);fail=false;
-  assert.equal(s.events.at(-1).event.error,'PERSISTENCE_FAILED');
-  assert.deepEqual(storage.templePlants,originals);
-  assert.equal(storage.wallets[account.profileId].templeSeeds.lotus,2);
-  assert.ok(s.temple.garden(s.owner,command).ok);
-  s.advance(12_000);
-  const committed=s.events.at(-1).event.plant;
-  assert.ok(committed.plotId.startsWith(plot.id+'~'));
-  assert.equal(templePlantDisplayPlot(committed.plotId).id,plot.id);
-  assert.equal(saved.wallets[account.profileId].templeSeeds.lotus,1);
-  assert.equal(saved.wallets[account.profileId].coins,75);
-  assert.equal(Object.keys(saved.templePlants).length,16);
-  for(const [id,record] of Object.entries(originals))assert.deepEqual(saved.templePlants[id],record);
+  assert.equal(saved.templePlants[legacyId].displayPlotId,null);
+  assert.equal(Object.keys(saved.templePlants).length,66);
+  for(const [id,record] of Object.entries(originals)){
+    const savedRecord={...saved.templePlants[id]};delete savedRecord.displayPlotId;
+    assert.deepEqual(savedRecord,record);
+  }
+  const slot=occupied.at(-1).id;
+  const freed={...storage.templePlants};delete freed[slot];storage.templePlants=freed;
+  assert.equal(shop.reassignGardenPlots(),true);
+  assert.equal(storage.templePlants[legacyId].displayPlotId,slot);
   const restarted=setup({storage:saved});
   const visible=restarted.temple.snapshot().plants;
-  assert.equal(visible.length,15);
-  assert.ok(visible.some(p=>p.plotId===committed.plotId));
+  assert.equal(visible.length,65);
+  assert.equal(visible.find(p=>p.plotId===legacyId).displayPlotId,slot);
   assert.ok(visible.every(p=>!Object.hasOwn(p,'ownerProfileId')));
+});
+
+
+test('every indoor incense phase renders continuously with a correctly placed incense prop',()=>{
+  for(const id of Object.keys(TEMPLE_INCENSE_SITES).filter(id=>id!=='incense')){
+    const site=templeIncenseSite(id),spot=TEMPLE_STATIONS[id];
+    const action={kind:'hallIncense',id,arriveAt:1000,performAt:1000,startedAt:500,incensePoint:site.ash,
+      x:spot.x,z:spot.z,rotation:spot.face,indoorIncenseApproach:{from:spot,to:{...spot,x:spot.x-.36}}};
+    for(let age=0;age<17_000;age+=50){
+      const root=sampleTempleAction(action,action.performAt+age);
+      const actor={position:new Vector3(root.x,root.y,root.z),rotation:{y:root.rotation}};
+      const frame=sampleTemplePerformance(action,actor,action.performAt+age);
+      assert.ok(frame?.pose,id+' '+age);
+      if(frame.prop)assert.ok(frame.prop.position.toArray().every(Number.isFinite));
+    }
+    const at=action.performAt+6370,root=sampleTempleAction(action,at);
+    const actor={position:new Vector3(root.x,root.y,root.z),rotation:{y:root.rotation}};
+    const prop=sampleTemplePerformance(action,actor,at).prop.position.clone().applyAxisAngle(new Vector3(0,1,0),root.rotation).add(actor.position);
+    assert.ok(prop.distanceTo(new Vector3(...site.ash).add(new Vector3(0,.27,0)))<1e-7,id);
+  }
+  for(const point of Object.values(TEMPLE_OUTDOOR_INCENSE)){
+    assert.equal(point.z,TEMPLE_INCENSE.z);
+    assert.equal(point.face,Math.atan2(TEMPLE_INCENSE.x-point.x,TEMPLE_INCENSE.z-point.z));
+    assert.ok(!templeBlocked(point.x,point.z,.31));
+  }
+});
+
+
+test('two aligned circular gardens contain 65 reachable plots each with legacy IDs',()=>{
+  const banyan=TEMPLE_BANYANS.find(tree=>tree.id==='sweep-drum');
+  assert.equal(TEMPLE_PLOTS.length,130);
+  assert.equal(new Set(TEMPLE_PLOTS.map(p=>p.id)).size,130);
+  for(const garden of TEMPLE_PLANT_GARDENS){
+    assert.equal(garden.x,banyan.x);
+    assert.ok(Math.abs(garden.z)>61&&Math.abs(garden.z)+garden.radius<TEMPLE_BOUNDS.maxZ-2);
+    const plots=TEMPLE_PLOTS.filter(p=>p.garden===garden.id);
+    assert.deepEqual(TEMPLE_GARDEN_GRID.rowCounts,Array.from({length:9},(_,i)=>plots.filter(p=>p.row===i).length));
+    for(const plot of plots){
+      assert.ok(Math.hypot(plot.dx,plot.dz)+TEMPLE_GARDEN_GRID.plotRadius<=garden.radius,plot.id);
+      const stance=templeStation(plot.id);
+      assert.ok(!templeBlocked(stance.x,stance.z),plot.id);
+      assert.ok(planTapRoute(TEMPLE_STATIONS[garden.id],stance,templeBlocked,TEMPLE_WALK_BOUNDS),plot.id);
+    }
+    for(let i=1;i<=15;i++)assert.ok(plots.some(p=>p.id===garden.id+'-'+i));
+  }
+});
+
+test('legacy plants sharing a plot move into separate slots without changing identity or planting age',()=>{
+  const base='garden-1-1',records=Object.fromEntries([base,base+'~old1',base+'~old2'].map((id,i)=>[id,{plotId:id,seedId:'peach',ownerProfileId:'owner',plantedAt:1000+i,growthMs:86400000,expiresAt:86401000+i}]));
+  const migrated=assignTempleGardenPlots(records);
+  assert.equal(new Set(Object.values(migrated).map(p=>templePlantDisplayPlot(p).id)).size,3);
+  assert.equal(templePlantDisplayPlot(migrated[base]).id,base);
+  for(const [id,p] of Object.entries(records)){const result={...migrated[id]};delete result.displayPlotId;assert.deepEqual(result,p);}
+  assert.equal(assignTempleGardenPlots(migrated),migrated);
+});
+
+
+test('the authoritative planting action accepts all 130 empty plots and reserves a plot for one player',()=>{
+  const account={profileId:'owner'},other={profileId:'visitor'};
+  const storage={wallets:{owner:{templeSeeds:{sapling:3}},visitor:{templeSeeds:{sapling:3}}},templePlants:{}};
+  const persist=()=>{},shop=createShop({state:storage,persist,isPrivileged:()=>false});
+  const s=setup({storage,shop,accountFor:p=>p.id==='a'?account:other,persist});
+  for(const garden of TEMPLE_PLANT_GARDENS){
+    const entry=TEMPLE_STATIONS[garden.id];
+    Object.assign(s.owner,{x:entry.x,z:entry.z});
+    for(const plot of TEMPLE_PLOTS.filter(p=>p.garden===garden.id)){
+      const result=s.temple.garden(s.owner,{id:garden.id,command:'plant',plotId:plot.id,seedId:'sapling'});
+      assert.equal(result.ok,true,plot.id+' '+result.error);
+      assert.ok(s.temple.cancel(s.owner).ok);
+    }
+  }
+  const garden=TEMPLE_PLANT_GARDENS[0],entry=TEMPLE_STATIONS[garden.id],plot=TEMPLE_PLOTS[0];
+  Object.assign(s.owner,{x:entry.x,z:entry.z});
+  Object.assign(s.visitor,{x:entry.x+1.8,z:entry.z});
+  const command={id:garden.id,command:'plant',plotId:plot.id,seedId:'sapling'};
+  assert.ok(s.temple.garden(s.owner,command).ok);
+  assert.equal(s.temple.garden(s.visitor,command).error,'TEMPLE_OCCUPIED');
+  assert.ok(s.temple.cancel(s.owner).ok);
+  assert.deepEqual(storage.templePlants,{});
+  assert.equal(storage.wallets.owner.templeSeeds.sapling,3);
+  assert.equal(storage.wallets.visitor.templeSeeds.sapling,3);
 });

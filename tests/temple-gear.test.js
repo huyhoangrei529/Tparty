@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {Box3,Group,Vector3} from 'three';
+import {Box3,Group,Vector3,Quaternion} from 'three';
 import {createShop} from '../shop.js';
 import {TEMPLE_MERCHANDISE,templeGear} from '../public/js/temple-merchandise.js';
 import {cloudClearance,cloudIsMounted,cloudLift,TEMPLE_CLOUD_TRANSITION} from '../public/js/temple-ride.js';
 import {buildTempleWeapon,buildTempleCloud,buildWeaponHalo,gearEffects} from '../public/js/temple-gear-models.js';
-import {fitTempleGearHalos,disposeTempleGear} from '../public/js/temple-gear-view.js';
+import {fitTempleGearHalos,disposeTempleGear,updateTempleGear} from '../public/js/temple-gear-view.js';
 
 const weapons=TEMPLE_MERCHANDISE.filter(item=>item.kind==='weapon');
 const clouds=TEMPLE_MERCHANDISE.filter(item=>item.kind==='cloud');
@@ -121,4 +121,42 @@ test('ride transitions keep a fixed footprint per tier and end smoothly at groun
   assert.equal(cloudLift(landing,1600+TEMPLE_CLOUD_TRANSITION),0);
   assert.ok(cloudClearance(clouds[0])<cloudClearance(clouds[1]));
   assert.ok(cloudClearance(clouds[1])<cloudClearance(clouds[2]));
+});
+
+
+test('every weapon switches directly to stationary ground placement and follows the animated torso on the back',()=>{
+  for(const item of weapons){
+    const avatar=new Group(),body=new Group(),torso=new Group(),wrist=new Group();
+    avatar.add(body);body.add(torso);torso.add(wrist);wrist.position.set(.51,.99,.265);
+    avatar.userData={upperBodyRig:torso,body,armJoints:[{}, {wrist}]};
+    const update=(time,busy,groundPlacement=null,groundAt=null)=>updateTempleGear(avatar,{
+      weaponId:item.id,time,clock:time*1000,busy,groundPlacement,groundAt,pose:()=>{},quality:1});
+    update(1,false);
+    const visual=avatar.userData.weaponVisual,{model,halo}=visual;
+    const point={x:1.02,y:.36,z:.12};
+    for(let t=1.05;t<2.1;t+=.05){
+      update(t,false,point,1000);
+      assert.equal(model.parent,avatar,item.id);
+      assert.equal(model.visible,true);
+      assert.equal(visual.halo,halo);
+    }
+    const base=new Vector3(0,visual.bounds.min.y,0);
+    assert.ok(Math.abs(model.localToWorld(base).y-point.y)<1e-7,item.id);
+    const stationary=model.getWorldPosition(new Vector3());
+    torso.rotation.set(.7,.2,-.1);body.position.y=-.28;
+    update(2.2,false,point,1000);
+    assert.ok(model.getWorldPosition(new Vector3()).distanceTo(stationary)<1e-7);
+    for(let t=2.25;t<3.4;t+=.05)update(t,false);
+    assert.equal(visual.groundPoint,null);
+    for(let t=3.4;t<4.5;t+=.05)update(t,true);
+    assert.equal(model.parent,torso,item.id);
+    const relative=model.position.clone(),rotation=model.quaternion.clone();
+    torso.rotation.set(1.05,-.35,.25);body.position.set(.2,-.35,.1);
+    update(4.6,true);
+    assert.ok(model.position.distanceTo(relative)<1e-7);
+    assert.ok(model.quaternion.angleTo(rotation)<1e-7);
+    assert.ok(model.getWorldPosition(new Vector3()).distanceTo(torso.localToWorld(relative.clone()))<1e-7);
+    assert.equal(visual.halo,halo);
+    disposeTempleGear(avatar);
+  }
 });

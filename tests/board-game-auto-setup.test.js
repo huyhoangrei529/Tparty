@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createBoardGames} from '../board-game-system.js';
+const p=id=>({id,name:id});
+const config={game:'gomoku',mode:'human',minutes:5};
+test('auto setup lowest available, waiting/reserved excluded, duplicate and full table handling',()=>{
+  const seated=[],invitations=[];
+  const games=createBoardGames({seat:(id,table)=>seated.push([id,table]),invite:(s,p)=>invitations.push([p.id,s.tableId])});
+  assert.equal(seated.length,0);assert.equal(games.createAuto(p('a'),config,'req-a').tableId,1);
+  const id=games.view('a').match.sessionId;assert.ok(games.reserve('guest',id).ok);
+  assert.equal(games.createAuto(p('b'),config,'req-b').tableId,2);
+  assert.equal(games.createAuto(p('a'),config,'req-a').error,'DUPLICATE_CONFIRMATION');
+  assert.equal(games.createAuto(p('c'),{...config,minutes:-1},'invalid').error,'INVALID_CONFIG');
+  assert.equal(games.createAuto(p('c'),config,'req-c').tableId,3);
+  assert.ok(games.create(p('manual'),5,config).ok);
+  assert.equal(games.createAuto(p('d'),config,'req-d').tableId,4);
+  assert.equal(games.createAuto(p('e'),config,'req-e').tableId,6);
+  assert.equal(games.createAuto(p('f'),config,'req-f').error,'ALL_TABLES_OCCUPIED');
+  assert.equal(seated.length,6);assert.equal(invitations.length,6);
+  games.leave('a');assert.equal(games.createAuto(p('a'),config,'req-a').error,'DUPLICATE_CONFIRMATION');
+  assert.equal(games.createAuto(p('f'),config,'req-f').tableId,1);
+  assert.deepEqual(invitations.at(-1),['f',1]);
+});
+test('auto AI match uses selected difficulty and table; manual invitation and spectator still work',()=>{
+  const games=createBoardGames({ai:()=>({promise:new Promise(()=>{}),cancel(){}})});
+  const result=games.createAuto(p('ai'),{game:'gomoku',mode:'ai',level:2,minutes:3},'ai');assert.equal(result.tableId,1);
+  const match=games.view('ai').match;assert.equal(match.level,2);assert.equal(match.minutes,3);assert.equal(match.status,'active');
+  assert.ok(games.watch(p('viewer'),1).ok);assert.ok(games.create(p('manual'),4,config).ok);
+  const invitation=games.view('manual').match.sessionId;assert.ok(games.accept(p('guest'),invitation).ok);assert.equal(games.view('guest').match.id,4);
+});

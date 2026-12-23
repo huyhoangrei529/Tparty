@@ -116,7 +116,7 @@ test('a full administrator does not acquire paid ownership and still obeys the c
   assert.equal(f.wallet().ownedItems.includes(gift),false);
   assert.equal(shop.useOffering(account,incense,{id:'part19-admin-use',station:'incense',at:time},missions.stageActivity).ok,true);
   for(let i=0;i<3;i++){
-    const plot=TEMPLE_PLOTS[i===1?15:i].id;
+    const plot=TEMPLE_PLOTS[i===1?65:i].id;
     assert.equal(shop.plantSeed(account,'sapling',plot,time+i+1,missions.stageActivity).ok,true);
   }
   assert.equal(shop.plantSeed(account,'sapling','garden-2-9',time+1500).error,'TEMPLE_PLANT_LIMIT');
