@@ -1,18 +1,22 @@
+import {isCinemaRoom,isPrivateCinema,isPrivateT1,isT1Template,isOutdoorTemplate,privateCinemaDescription} from './private-cinema-layout.js';
+import {mountPrivateCinemaUi,privateCinemaError,privateTime} from './private-cinema-ui.js';
+import {createBoardGameUi} from './board-game-ui.js?v=20261222-lotus1';
+import {cloudIsMounted} from './temple-ride.js?v=20261217-01';
 import {attachDash} from './dash-player.js';
 import {loadVimeoPlayer} from './vimeo-player.js';
-import {World3D} from './scene3d.js?v=20261218-07';
+import {World3D} from './scene3d.js?v=20261223-lamp-height';
 import {meditationAudioInside,nearestMeditationCushion,meditationBlocked,meditationOccupantBlocked,
   MEDITATION_ENTRY,MEDITATION_STEP_X,isMeditationCinemaPreset,meditationFootwearReady,meditationWheelchairBlocked} from './meditation-layout.js?v=20261207-04';
 import {MeditationMusic} from './meditation-music.js?v=20261213-01';
 import {canRetrieveMeditationShoes} from './meditation-footwear.js?v=20261207-04';
-import {meditationPhase,findProstrationCushion} from './meditation-session.js?v=20261216-01';
-import {TEMPLE_ID,TEMPLE_STEP,TEMPLE_STATIONS,templeProstrationLayout,templeOutdoorWorship,templePad,templeNearby,templeInHall} from './temple-layout.js?v=20261218-07';
-import {mountTempleUi} from './temple-ui.js?v=20261218-07';
-import {mountMobileControls} from './touch-controls.js?v=20261216-04';
+import {meditationPhase,findProstrationCushion} from './meditation-session.js?v=20261220-01';
+import {TEMPLE_ID,TEMPLE_STEP,TEMPLE_STATIONS,templeProstrationLayout,templeOutdoorWorship,templePad,templeNearby,templeInHall} from './temple-layout.js?v=20261222-garden2';
+import {mountTempleUi} from './temple-ui.js?v=20261222-garden2';
+import {mountMobileControls} from './touch-controls.js?v=20261223-temple-mobile';
 import {inIcu,ICU_CONDITIONS} from './t1-icu-layout.js';
 import {CHEST_FADE,POSTURE_ACTIONS,postureTarget,postureBusy} from './character-postures.js';
 import {oxygenBreathing,oxygenCanSit,oxygenNear} from './oxygen.js?v=4';
-import {isValidVideoId,shouldTransmitMovement,liveChatForMedia,normalizeSeatId,rowJSeatIds,SEAT_MAP_COLUMNS,CINEMA_ROOM_IDS} from './shared.js?v=20261208-02';
+import {isValidVideoId,shouldTransmitMovement,liveChatForMedia,normalizeSeatId,rowJSeatIds,SEAT_MAP_COLUMNS,CINEMA_ROOM_IDS} from './shared.js?v=20261222-private1';
 import {detectMediaSource,playbackCapabilities} from './media-sources.js?v=20261127-02';
 import {drawPlaybackCurrent,playbackError} from './playback-ui.js?v=20261207-06';
 import {ui,icon,control,thumbnail,mediaLabel,queueVoteLabel,createCinemaQueue,createCinemaPoll} from './cinema-panels.js?v=20261207-06';
@@ -23,6 +27,7 @@ import {applyHlsVideoQuality} from './video-quality.js';
 import {effectRank,BURSTS} from './cinema-effects.js?v=1';
 import {mountMissionUi} from './mission-ui.js?v=20261218-07';
 const $=id=>document.getElementById(id), socket=io({autoConnect:false});
+let privateUi;const privatePasswords=new Map();
 let homepageActive=location.pathname==='/trang-chu',homepageLeaving=false,missionSession=0,missionUpdatedAt=0;
 const missionUi=mountMissionUi($('missionModal'),{refresh:refreshMissions,claim:claimMilestone});
 const meditationMusic=new MeditationMusic();
@@ -94,7 +99,7 @@ function setGraphicsMenu(open){
 }
 function updateRoomToolbars(){
   const temple=currentRoom===TEMPLE_ID,waiting=inWaitingArea(),icu=Boolean(inLocalIcu()),usesDock=waiting&&!temple||icu;
-  const cinema=CINEMA_ROOM_IDS.includes(currentRoom);
+  const cinema=isCinemaRoom(currentRoom);
   const dock=$('gatheringCameraDock');
   dock.classList.toggle('hidden',!usesDock);
   dock.classList.toggle('icu-dock',icu);
@@ -225,13 +230,14 @@ const moderationUi=createModerationUi({
 const initialQuery = new URLSearchParams(location.search);
 let authResult = initialQuery.get('auth');
 const initialRoom=initialQuery.get('room');
-let INVITED_ROOM_ID = initialRoom===TEMPLE_ID||CINEMA_ROOM_IDS.includes(initialRoom) ? initialRoom : '';
+let INVITED_ROOM_ID = initialRoom===TEMPLE_ID||isCinemaRoom(initialRoom) ? initialRoom : '';
+if(isPrivateCinema(initialRoom)&&/^[\w-]{43}$/.test(initialQuery.get('invite')??''))sessionStorage.setItem('private-invite:'+initialRoom,initialQuery.get('invite'));
 const T1_INVITATION_KEY='homeground-t1-invitation';
 if(INVITED_ROOM_ID===T1_CINEMA_ID&&/^[\w-]{43}$/.test(initialQuery.get('invite')??'')){
   sessionStorage.setItem(T1_INVITATION_KEY,initialQuery.get('invite'));
 }
-let resumeCinema = sessionStorage.getItem(PENDING_CINEMA)||'';
-if (!CINEMA_ROOM_IDS.includes(resumeCinema)) resumeCinema = '';
+let resumeCinema = sessionStorage.getItem(PENDING_CINEMA)||(!homepageActive?sessionStorage.getItem('private-current-room'):'')||'';
+if (!isCinemaRoom(resumeCinema)) resumeCinema = '';
 if (authResult) {
   initialQuery.delete('auth');
   history.replaceState(null,'',location.pathname+(initialQuery.size?'?'+initialQuery:'')+location.hash);
@@ -395,7 +401,7 @@ function enterCurrentRoom() {
   if(homepageActive){renderHomepage();return;}
   const wanted = resumeCinema || INVITED_ROOM_ID || currentRoom;
   resumeCinema = '';
-  if (!authenticated && CINEMA_ROOM_IDS.includes(wanted)) {
+  if (!authenticated && isCinemaRoom(wanted)) {
     join('plaza',false,wanted);
   } else {
     join(wanted);
@@ -590,15 +596,15 @@ function closedCinemaEntry(){
   else if(!world.local)join('plaza',false,'',true);
   else toast('Rạp T1 đang ẩn. Hãy dùng liên kết mời còn hiệu lực.');
 }
-function join(roomId,authorized=false,loginAfterEntry='',closedT1=false){
+function join(roomId,authorized=false,loginAfterEntry='',closedT1=false,prejoined=null){
   if(platformRestricted||pendingPolicy||registrationPending)return;
-  const cinema = CINEMA_ROOM_IDS.includes(roomId);
+  const cinema = isCinemaRoom(roomId);
   if(cinema&&!authenticated){showLogin(roomId);return;}
-  if(cinema&&!authorized){socket.emit('ticket:buy',{roomId,invitation:roomId===T1_CINEMA_ID?sessionStorage.getItem(T1_INVITATION_KEY):null},res=>{if(!res?.ok){if(res?.error==='AUTH_REQUIRED'){refreshCinemaSession(roomId);return;}if(res?.error==='CINEMA_CLOSED'){closedCinemaEntry();return;}toast(res?.error==='SEATS_FULL'?'Rạp đã hết ghế':res?.error==='ROOM_FULL'?'Phòng đã đầy':'Không cấp được vé vào phòng');return;}join(roomId,true);});return;}
+  if(cinema&&!authorized){socket.emit('ticket:buy',{roomId,invitation:isPrivateCinema(roomId)?sessionStorage.getItem('private-invite:'+roomId):roomId===T1_CINEMA_ID?sessionStorage.getItem(T1_INVITATION_KEY):null,password:privatePasswords.get(roomId)},res=>{if(!res?.ok){if(res?.error==='ROOM_PASSWORD'){privatePasswords.delete(roomId);privateUi.passwordPrompt(roomId,password=>{privatePasswords.set(roomId,password);join(roomId);});return;}if(['ROOM_EXPIRED','ROOM_INVITATION'].includes(res?.error)){toast(privateCinemaError(res.error));if(res.error==='ROOM_EXPIRED'&&!homepageActive){INVITED_ROOM_ID='';sessionStorage.removeItem('private-current-room');join('plaza');}return;}if(res?.error==='AUTH_REQUIRED'){refreshCinemaSession(roomId);return;}if(res?.error==='CINEMA_CLOSED'){closedCinemaEntry();return;}toast(res?.error==='SEATS_FULL'?'Rạp đã hết ghế':res?.error==='ROOM_FULL'?'Phòng đã đầy':'Không cấp được vé vào phòng');return;}privatePasswords.delete(roomId);join(roomId,true);});return;}
   if(joinPendingRoom===roomId)return;if(currentRoom!==roomId){closeModals();clearFloatingChatMessages();}const request=++joinSequence;joinPendingRoom=roomId;world.cancelTouchCamera();lastSentMovement=null;$('chatBox').classList.add('hidden');$('seatMap').classList.add('hidden');
   if(roomId===TEMPLE_ID)templeUi.prepareEntry();
-  socket.emit('player:join',{roomId},res=>{
-    if(request!==joinSequence)return;joinPendingRoom='';if(!res?.ok){if(res?.error==='AUTH_REQUIRED'){refreshCinemaSession(roomId);return;}if(res?.error==='CINEMA_CLOSED'){closedCinemaEntry();return;}if(closedT1&&roomId==='gathering'&&res?.error==='ROOM_FULL'){join('plaza',false,'',true);return;}toast(res?.error==='ROOM_FULL'?'Phòng đã đầy':res?.error==='TICKET_REQUIRED'?'Vé đã hết hạn, hãy chọn rạp lại':'Không thể vào phòng');return;}
+  const receive=res=>{
+    if(request!==joinSequence)return;joinPendingRoom='';if(!res?.ok){if(res?.error==='ROOM_EXPIRED'){toast(privateCinemaError(res.error));sessionStorage.removeItem('private-current-room');INVITED_ROOM_ID='';join('plaza');return;}if(res?.error==='AUTH_REQUIRED'){refreshCinemaSession(roomId);return;}if(res?.error==='CINEMA_CLOSED'){closedCinemaEntry();return;}if(closedT1&&roomId==='gathering'&&res?.error==='ROOM_FULL'){join('plaza',false,'',true);return;}toast(res?.error==='ROOM_FULL'?'Phòng đã đầy':res?.error==='TICKET_REQUIRED'?'Vé đã hết hạn, hãy chọn rạp lại':'Không thể vào phòng');return;}
     ownChatIds=new Set(res.ownChatIds||[]);
     personalActivity=res.personalActivity||{};
     if(res.room.serverTime)activityClock=res.room.serverTime-performance.now();
@@ -614,16 +620,16 @@ function join(roomId,authorized=false,loginAfterEntry='',closedT1=false){
         meditationMusic.setZone(false,0);
         world.woodenFishAudio?.setVolume(0);
         if(currentRoom==='plaza')world.clearTowerMedia();
-        if(CINEMA_ROOM_IDS.includes(currentRoom))applyVideo({videoId:'',playing:false,time:0,updatedAt:Date.now(),media:null});
+        if(isCinemaRoom(currentRoom))applyVideo({videoId:'',playing:false,time:0,updatedAt:Date.now(),media:null});
       }
     }
-    if(roomId===INVITED_ROOM_ID){INVITED_ROOM_ID='';history.replaceState(null,'',location.pathname+location.hash);}if(currentRoom==='plaza'){towerVideoState=null;}if(currentRoom===TEMPLE_ID&&roomId!==TEMPLE_ID)templeUi.leave();currentRoom=roomId;roomState=res.room;playerId=res.player.id;plazaOwnerAccess=res.plazaOwner===true;syncTowerControls();closeModals();world.resetControls();world.setMode(cinema?'cinema':roomId,roomId,res.player);if(roomId==='plaza'&&!authenticated)world.showGuestPlazaOverview();const local=world.createAvatar(playerId,res.player.name,res.player.color,true);local.position.set(res.player.x,res.player.y??0,res.player.z);local.userData.local=true;local.rotation.y=res.player.rotation||0;local.userData.rotation=res.player.rotation||0;if(roomId!==TEMPLE_ID)$('nameInput').value=res.player.name;document.getElementById('app').classList.toggle('cinema-mode',cinema);$('app').classList.toggle('gathering-mode',inWaitingArea());$('app').classList.toggle('temple-mode',roomId===TEMPLE_ID);$('templeBtn').classList.toggle('hidden',roomId!=='plaza');updateRoomToolbars();$('cinemaQuickActions').classList.toggle('hidden',!cinema);$('homeBtn').querySelector('span').textContent=inWaitingArea()?'Về quảng trường':'Phòng chờ';$('homeBtn').title=$('homeBtn').querySelector('span').textContent;
+    if(roomId===INVITED_ROOM_ID){INVITED_ROOM_ID='';history.replaceState(null,'',location.pathname+location.hash);}if(currentRoom==='plaza'){towerVideoState=null;}if(currentRoom===TEMPLE_ID&&roomId!==TEMPLE_ID){templeUi.leave();boardUi.leaveRoom();}currentRoom=roomId;if(isPrivateCinema(roomId))sessionStorage.setItem('private-current-room',roomId);else sessionStorage.removeItem('private-current-room');roomState=res.room;playerId=res.player.id;plazaOwnerAccess=res.plazaOwner===true;syncTowerControls();closeModals();world.resetControls();world.setMode(cinema?'cinema':roomId,roomId,res.player);if(roomId==='plaza'&&!authenticated)world.showGuestPlazaOverview();const local=world.createAvatar(playerId,res.player.name,res.player.color,true);local.position.set(res.player.x,res.player.y??0,res.player.z);local.userData.local=true;local.rotation.y=res.player.rotation||0;local.userData.rotation=res.player.rotation||0;if(roomId!==TEMPLE_ID)$('nameInput').value=res.player.name;document.getElementById('app').classList.toggle('cinema-mode',cinema);$('app').classList.toggle('gathering-mode',inWaitingArea());$('app').classList.toggle('temple-mode',roomId===TEMPLE_ID);$('templeBtn').classList.toggle('hidden',roomId!=='plaza');updateRoomToolbars();$('cinemaQuickActions').classList.toggle('hidden',!cinema);$('homeBtn').querySelector('span').textContent=inWaitingArea()?'Về quảng trường':'Phòng chờ';$('homeBtn').title=$('homeBtn').querySelector('span').textContent;
     if(roomId==='plaza')world.setCinemaAvailability(listedCinemas());
     showFunctionUi();
     if(!cinema){$('cinemaPanel').classList.add('hidden');$('ticketCard').classList.remove('nearby');$('heroTitle').innerHTML='Hẹn nhau<br>dưới ánh đèn.';$('heroDesc').textContent='Gặp bạn bè, khám phá quảng trường và chọn một rạp cùng xem.';$('roomHud').style.display='none';}else{$('cinemaPanel').classList.remove('hidden');$('roomHud').style.display='none';}
     applySnapshot(res.room,true);world.ensureLocalAvatarVisible();requestAnimationFrame(()=>{if(currentRoom===roomId&&playerId===res.player.id)world.ensureLocalAvatarVisible();});world.focusControls();
     if(roomId===TEMPLE_ID){
-      templeUi.enter(res);
+      templeUi.enter(res);boardUi.refresh();
       if(authenticated)refreshMissions();
       world.afterTempleFrame=()=>{
         if(request===joinSequence&&socket.connected&&currentRoom===TEMPLE_ID&&world.local===local)templeUi.startEntryMusic();
@@ -638,10 +644,11 @@ function join(roomId,authorized=false,loginAfterEntry='',closedT1=false){
       showLogin(sessionStorage.getItem(PENDING_CINEMA)||'',messages[authResult]||'');
     }
     authResult = null;
-  });
-}function applySnapshot(s,syncVideo=false){roomState=s;if(currentRoom===TEMPLE_ID){world.temple?.sync(s.temple);world.temple?.syncNpcs(s.templeNpcs);templeUi.updateVisitors(s.visitors);}world.meditationOccupancy=s.meditation??null;syncEventEquipment(s.eventEquipment);syncCinemaEffects(s.effects);syncOxygen(s.oxygen);world.icu?.sync(s.icu);world.syncT1Doors(s.sideDoors);refreshIcuUi();world.syncEmoteClock(s.serverTime);syncTowerControls();if(currentRoom==='plaza'&&s.towerVideo)applyTowerVideo(s.towerVideo);$('roomCount').textContent=`${s.count} / ${s.capacity} người`;syncCinemaRoomInfo(s);$('heroOnline').textContent=s.count;for(const p of s.players){if(p.id===playerId){if(p.avatar)world.setAvatarAppearance(world.local,p.avatar);syncPlayerSeat(p);if(p.emote?.emote)world.playEmote(p.id,p.emote);continue;}if(!world.remote.has(p.id))world.addRemote(p);world.setRemotePosition(p);if(p.avatar)world.setAvatarAppearance(world.remote.get(p.id),p.avatar);}for(const id of [...world.remote.keys()])if(!s.players.some(p=>p.id===id))world.removeRemote(id);world.setSeatOccupancy(s.seats,s.benches,s.footrests);if(!$('seatMap').classList.contains('hidden'))renderSeats();updateChatModes();renderChat(chatMode==='live'?currentLiveChat(s):(s.chat||[]));if(syncVideo)applyVideo(!CINEMA_ROOM_IDS.includes(currentRoom)?{videoId:'',playing:false,time:0,updatedAt:Date.now(),media:null}:(s.video||{videoId:'',playing:false,time:0,updatedAt:Date.now(),media:null}));renderQueue();refreshPlaybackControls();}
+  };
+  if(prejoined)receive(prejoined);else socket.emit('player:join',{roomId},receive);
+}function applySnapshot(s,syncVideo=false){roomState=s;privateUi?.sync(s);if(currentRoom===TEMPLE_ID){world.temple?.sync(s.temple);world.temple?.collectibleLotuses.sync(s.lotuses,s.serverTime);world.temple?.syncNpcs(s.templeNpcs);templeUi.updateVisitors(s.visitors);}world.meditationOccupancy=s.meditation??null;syncEventEquipment(s.eventEquipment);syncCinemaEffects(s.effects);syncOxygen(s.oxygen);world.icu?.sync(s.icu);world.syncT1Doors(s.sideDoors);refreshIcuUi();world.syncEmoteClock(s.serverTime);syncTowerControls();if(currentRoom==='plaza'&&s.towerVideo)applyTowerVideo(s.towerVideo);$('roomCount').textContent=`${s.count} / ${s.capacity} người`;syncCinemaRoomInfo(s);$('heroOnline').textContent=s.count;for(const p of s.players){if(p.id===playerId){if(p.avatar)world.setAvatarAppearance(world.local,p.avatar);syncPlayerSeat(p);if(p.emote?.emote)world.playEmote(p.id,p.emote);continue;}if(!world.remote.has(p.id))world.addRemote(p);world.setRemotePosition(p);if(p.avatar)world.setAvatarAppearance(world.remote.get(p.id),p.avatar);}for(const id of [...world.remote.keys()])if(!id.startsWith('board-npc-')&&!s.players.some(p=>p.id===id))world.removeRemote(id);world.setSeatOccupancy(s.seats,s.benches,s.footrests);if(!$('seatMap').classList.contains('hidden'))renderSeats();updateChatModes();renderChat(chatMode==='live'?currentLiveChat(s):(s.chat||[]));if(syncVideo)applyVideo(!isCinemaRoom(currentRoom)?{videoId:'',playing:false,time:0,updatedAt:Date.now(),media:null}:(s.video||{videoId:'',playing:false,time:0,updatedAt:Date.now(),media:null}));renderQueue();refreshPlaybackControls();if(currentRoom===TEMPLE_ID)boardUi.refreshScene();}
 function syncCinemaRoomInfo(room){
-  if(!room||!CINEMA_ROOM_IDS.includes(room.id))return;
+  if(!room||!isCinemaRoom(room.id))return;
   const role=canAdminPlayback()?'admin':room.hostId===playerId?'host':'guest';
   $('cinemaTitle').textContent=room.name;
   $('cinemaOnlineCount').textContent=room.count;
@@ -682,7 +689,7 @@ function renderRooms(list=listedCinemas()){
     const art=document.createElement('span');
     art.setAttribute('aria-hidden','true');
     if(graphical){
-      art.className='room-art'+(r.id==='outdoor'?' outdoor':r.id===T1_CINEMA_ID?' t1':'');
+      art.className='room-art'+(isOutdoorTemplate(r.id)?' outdoor':isT1Template(r.id)?' t1':'');
       const seats=document.createElement('span');seats.className='row-seats';art.append(seats);
     }else{
       art.className='room-list-icon';
@@ -691,13 +698,13 @@ function renderRooms(list=listedCinemas()){
     const info=document.createElement('span');
     info.className='room-card-info';
     const name=document.createElement('b');
-    name.textContent=r.name;
+    name.textContent=(r.privateRoom?.access==='password'?'🔒 ':'')+r.name;
     const small=document.createElement('small');
     const availability=r.open===false?'Đang ẩn':r.available?'Còn chỗ':'Đã đầy';
     small.textContent=graphical
       ?`${r.count} / ${r.capacity} người · ${r.availableSeats} ghế trống / ${r.totalSeats} · ${availability} · ${r.hostId?'Có chủ phòng':'Chưa có chủ phòng'}`
       :`${r.count} / ${r.capacity} người · ${availability}`;
-    info.append(name,small);
+    info.append(name,small);if(r.privateRoom)info.append(ui('small',`${privateCinemaDescription(r.privateRoom.type)} · Chủ phòng: ${r.privateRoom.ownerName} · Còn ${privateTime(r.privateRoom.expiresAt-r.privateRoom.serverTime)}`));
     card.append(art,info);
     if(graphical){
       const media=document.createElement('small');
@@ -782,7 +789,7 @@ socket.on('t1:doors',state=>{
   refreshContextPrompt();
 });
 socket.on('t1:meditation',occupancy=>{
-  if(roomState?.id===T1_CINEMA_ID||roomState?.id===TEMPLE_ID){roomState.meditation=occupancy;world.meditationOccupancy=occupancy;}
+  if(isT1Template(roomState?.id)||roomState?.id===TEMPLE_ID){roomState.meditation=occupancy;world.meditationOccupancy=occupancy;}
 });
 socket.on('icu:state',state=>{
   if(currentRoom!==T1_CINEMA_ID)return;
@@ -832,12 +839,15 @@ function syncPlayerSeat(p,positionChanged=false){
   world.seatAction=!!p.seatAction;
   world.setLocalSeat(p.seated?p.seatId:null);
   world.setLocalBench(p.sitSpot||null);
+  const wasBoard=world.local.userData.boardSeat;world.local.userData.boardSeat=p.boardSeat??null;
+  if(p.boardSeat){world.setAvatarSeated(world.local,true,.74);if(!wasBoard||wasBoard.tableId!==p.boardSeat.tableId||wasBoard.index!==p.boardSeat.index){world.placeLocalAtSeat(p);world.resetControls();}}
+  else if(wasBoard){world.setAvatarSeated(world.local,false);world.placeLocalAtSeat(p);}
   if(Object.hasOwn(p,'eventGear'))world.setAvatarEventGear(world.local,p.eventGear);
   if(Object.hasOwn(p,'wheelchairId'))world.setAvatarWheelchair(world.local,p.wheelchairId);
   refreshT1Actions();
   if(positionChanged&&Number.isFinite(p.x)&&!p.seated&&!p.sitSpot)world.placeLocalAtSeat(p);
   if(wasInAction!==world.seatAction||positionChanged)lastSentMovement=null;
-  const cinema=CINEMA_ROOM_IDS.includes(currentRoom);
+  const cinema=isCinemaRoom(currentRoom);
   $('seatStatus').textContent=cinema&&p.seatId||'Chưa chọn';
   $('leaveSeatBtn').classList.toggle('hidden',!cinema||!p.seatId);
 }
@@ -911,6 +921,7 @@ socket.on('cinema:effects-permissions',grants=>{
   effectGrants=grants;
   refreshCinemaEffectsControls();
 });
+let boardUi;
 const templeUi=mountTempleUi({socket,getWorld:()=>world,getPlayerId:()=>playerId,music:templeMusic,open:openModal,close:hideFunctionalPanel,toast,
   join:()=>join(TEMPLE_ID),openGuide:()=>$('templeGuideBtn').click(),
   openAccount:()=>authenticated?showProfileEditor(false):showLogin(),signOut,
@@ -949,7 +960,12 @@ socket.on('temple:state',state=>{if(currentRoom===TEMPLE_ID){world.syncEmoteCloc
 socket.on('temple:visitors',count=>{if(currentRoom===TEMPLE_ID)templeUi.updateVisitors(count);});
 socket.on('temple:beat',event=>templeUi.beat(event));
 socket.on('temple:completed',event=>templeUi.completed(event));
-showHomepageView();world=new World3D($('scene'),seatId=>selectCinemaSeat(seatId),()=>openModal('roomsModal'),{suspended:homepageActive});world.onRules=openRules;world.onTempleSound=templeUi.play;world.onTempleStopSound=templeUi.stopSound;world.onJump=()=>socket.emit('player:emote',{emote:'jump'},res=>{if(!res?.ok)toast(actionError(res));world.focusControls();});world.setTowerApiLoader(ensureYoutubeApi);world.setGraphicsQuality(localStorage.getItem('epartyGraphicsQuality'));syncVideoQuality();world.setCinemaAvailability(listedCinemas());$('cinemaPanel').append($('cinemaQuickActions'));loadProfile();
+ socket.on('temple:lotuses',flowers=>{if(currentRoom===TEMPLE_ID)world.temple?.collectibleLotuses.sync(flowers,world.postureTime());});
+privateUi=mountPrivateCinemaUi({socket,authenticated:()=>authenticated,login:()=>showLogin(''),balance:()=>shopBalances.copper??0,join,toast,roomState:()=>roomState,playerId:()=>playerId});
+$("homePrivateCinema").onclick=$("missionPrivateCinema").onclick=()=>privateUi.openCreate();
+socket.on('private-cinema:expired',event=>{privateUi.forceClose();sessionStorage.removeItem('private-current-room');join('plaza',true,'',false,event.joined);toast('Phòng riêng đã hết thời gian hoạt động. Bạn đã được đưa về quảng trường.');});
+showHomepageView();world=new World3D($('scene'),seatId=>selectCinemaSeat(seatId),()=>openModal('roomsModal'),{suspended:homepageActive});boardUi=createBoardGameUi({socket,world,room:()=>currentRoom,join,toast});
+document.getElementById('templeBoardBtn').onclick=()=>{boardUi.refresh();boardUi.showList();};world.onRules=openRules;world.onTempleSound=templeUi.play;world.onTempleStopSound=templeUi.stopSound;world.onJump=()=>socket.emit('player:emote',{emote:'jump'},res=>{if(!res?.ok)toast(actionError(res));world.focusControls();});world.setTowerApiLoader(ensureYoutubeApi);world.setGraphicsQuality(localStorage.getItem('epartyGraphicsQuality'));syncVideoQuality();world.setCinemaAvailability(listedCinemas());$('cinemaPanel').append($('cinemaQuickActions'));loadProfile();
 document.body.append($('chatBox'));
 $('cinemaPanel').append($('queueModal'),$('ownerPanel'),$('pollPanel'));
 world.onEventChair=id=>sendEquipment({action:'sit',id});
@@ -1013,7 +1029,7 @@ setInterval(()=>{
     if(!joinPendingRoom){
       const movement=world.getMovementInput();
       const position=world.local.position,heading=movement?.heading;
-      if(currentRoom===T1_CINEMA_ID&&Number.isFinite(heading)&&Math.sin(heading)<-.3&&
+      if(isT1Template(currentRoom)&&Number.isFinite(heading)&&Math.sin(heading)<-.3&&
         meditationWheelchairBlocked(position.x+Math.sin(heading)*.53,position.z+Math.cos(heading)*.53,CHAIR_COLLISION_RADIUS)&&
         performance.now()-meditationChairNotice>2700){
         meditationChairNotice=performance.now();toast(meditationWheelchairMessage);
@@ -1028,7 +1044,7 @@ setInterval(()=>{
   if(p&&shouldTransmitMovement(p,lastSentMovement,Date.now())){
     const sent=lastSentMovement={...p,at:Date.now()};
     const tapPath=world.seatPath?.tap?world.seatPath:null;
-    if(tapPath||postureTarget(steps)==='prone'||currentRoom===T1_CINEMA_ID||currentRoom===TEMPLE_ID){
+    if(tapPath||postureTarget(steps)==='prone'||isT1Template(currentRoom)||currentRoom===TEMPLE_ID){
       const room=currentRoom;
       socket.emit('player:move',p,result=>{
         const local=world.local;
@@ -1049,7 +1065,7 @@ setInterval(()=>{
   if(currentRoom==='plaza'){
     return;
   }
-  if(!CINEMA_ROOM_IDS.includes(currentRoom)||!videoState.media)return;
+  if(!isCinemaRoom(currentRoom)||!videoState.media)return;
   reportPlaybackMetadata();
   syncCinemaTransport();
 },4000);
@@ -1060,13 +1076,13 @@ function reserveSeat(seatId){
     if(currentRoom!==room||joinPendingRoom)return;
     if(!res?.ok){
       toast(oxygenErrors[res?.error]??(res?.error==='SEAT_OCCUPIED'?'Ghế này đã có người':res?.error==='TOO_FAR'?'Chưa đến đúng vị trí ghế':'Không thể chọn ghế'));
-      if(CINEMA_ROOM_IDS.includes(room))refreshSeatSelectionSummary();
+      if(isCinemaRoom(room))refreshSeatSelectionSummary();
       return;
     }
     if(res.pending)return;
     const selected=res.seatId||seatId;
     world.setLocalSeat(selected);
-    if(CINEMA_ROOM_IDS.includes(room)){
+    if(isCinemaRoom(room)){
       $('seatStatus').textContent=selected;
       $('leaveSeatBtn').classList.remove('hidden');
       refreshSeatSelectionSummary();
@@ -1237,9 +1253,9 @@ function renderEventShopItem(item,preview,actions){
     actions.append(status);
     return;
   }
-  const wheelchair=item.id==='t1_wheelchair';
+  const wheelchair=item.id==='t1_wheelchair';if(wheelchair&&isPrivateT1(currentRoom))return;
   const chair=wheelchair&&ownedChair('personal'),active=Boolean(chair||!wheelchair&&world.local?.userData.eventGear?.[item.id]);
-  const allowedHere=currentRoom==='plaza'||canAdminPlayback()&&CINEMA_ROOM_IDS.includes(currentRoom);
+  const allowedHere=currentRoom==='plaza'||canAdminPlayback()&&isCinemaRoom(currentRoom);
   const button=document.createElement('button'),note=document.createElement('small');
   button.type='button';
   button.textContent=chair?.portal?'Đang qua cổng':active?(wheelchair?'Trả xe':'Tháo'):
@@ -1382,7 +1398,7 @@ $('templeChatBtn').onclick=()=>{
 $('closeChat').onclick=()=>hideFunctionalPanel('chatBox');
 function liveMediaId(){return String(roomState?.video?.media?.id||roomState?.media?.id||'');}
 function currentLiveChat(state=roomState){const id=String(state?.video?.media?.id||state?.media?.id||'');return liveChatForMedia(state?.liveChat||[],id);}
-function liveAvailable(){return CINEMA_ROOM_IDS.includes(currentRoom)&&roomState?.video?.media?.live===true;}
+function liveAvailable(){return isCinemaRoom(currentRoom)&&roomState?.video?.media?.live===true;}
 function updateChatModes(){
   const live=$('liveChatMode'),waiting=inWaitingArea();
   live.disabled=!liveAvailable();
@@ -1423,13 +1439,13 @@ function sendChat(message,image,onSuccess){
   });
 }
 $('chatImageInput').onchange=async()=>{const file=$('chatImageInput').files?.[0];$('chatImageInput').value='';if(!file)return;if(file.size>450000)return toast('Ảnh tối đa 450 KB');if(!['image/png','image/jpeg','image/webp'].includes(file.type))return toast('Chỉ hỗ trợ PNG, JPG hoặc WebP');const reader=new FileReader(),roomId=currentRoom;reader.onload=()=>{if(currentRoom!==roomId||joinPendingRoom)return;pendingChatImage=String(reader.result||'');toast('Ảnh đã đính kèm vào tin nhắn kế tiếp');};reader.readAsDataURL(file);};
-function appendChat(m){const root=$('chatMessages'),el=document.createElement('div'),mine=m.playerId===playerId||ownChatIds.has(m.id);el.className='chat-msg '+(mine?'mine':'theirs');if(m.id)el.dataset.messageId=m.id;const b=document.createElement('b');b.textContent=m.name;const time=document.createElement('time');time.textContent=new Date(m.at||Date.now()).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});const p=document.createElement('p');p.textContent=m.message||'';el.append(b,time);if(m.message)el.append(p);if(m.image){const img=document.createElement('img');img.src=m.image;img.alt='Ảnh đính kèm';img.loading='lazy';el.append(img);}if(m.id&&!mine&&Date.now()-m.at<30*60_000)el.append(moderationUi.reportButton(m));root.append(el);root.scrollTop=root.scrollHeight;}
+function appendChat(m){const root=$('chatMessages'),el=document.createElement('div'),mine=m.playerId===playerId||ownChatIds.has(m.id);el.className='chat-msg '+(mine?'mine':'theirs');if(m.id)el.dataset.messageId=m.id;const b=document.createElement('b');b.textContent=m.name;const time=document.createElement('time');time.textContent=new Date(m.at||Date.now()).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});const p=document.createElement('p');p.textContent=m.message||'';el.append(b,time);if(m.message)el.append(p);if(m.boardInvitation){const joinBtn=document.createElement('button');joinBtn.type='button';joinBtn.textContent='Tham gia';joinBtn.dataset.boardInvitation=m.boardInvitation;joinBtn.disabled=!boardUi.invitationAvailable(m.boardInvitation);joinBtn.onclick=()=>boardUi.accept(m.boardInvitation);el.append(joinBtn);}if(m.image){const img=document.createElement('img');img.src=m.image;img.alt='Ảnh đính kèm';img.loading='lazy';el.append(img);}if(m.id&&!m.boardInvitation&&!mine&&Date.now()-m.at<30*60_000)el.append(moderationUi.reportButton(m));root.append(el);root.scrollTop=root.scrollHeight;}
 function isCurrentRoomChat(message){return (!joinPendingRoom||joinPendingRoom===currentRoom)&&message?.roomId===currentRoom;}
 function receiveChatMessage(message,live=false){
   if(!roomState||!isCurrentRoomChat(message))return;
   const history=live?'liveChat':'chat';
   const messages=roomState[history]||[];
-  if(CINEMA_ROOM_IDS.includes(currentRoom)||inWaitingArea()&&!live)showFloatingChatMessage(message);
+  if(isCinemaRoom(currentRoom)||inWaitingArea()&&!live)showFloatingChatMessage(message);
   if(messages.some(item=>item.id===message.id))return;
   roomState[history]=[...messages,message].slice(-100);
   if(live?chatMode==='live'&&message.mediaId===liveMediaId():chatMode==='cinema')appendChat(message);
@@ -1468,11 +1484,11 @@ function playbackTarget(state,video){
 function canAdminPlayback(){return platformRole==='admin'||platformRole==='owner';}
 function cinemaPanelRestricted(){return meditationAudioActive||Boolean(inLocalIcu());}
 function canReplaceFormerHostMedia(){
-  return CINEMA_ROOM_IDS.includes(currentRoom)&&!canAdminPlayback()&&
+  return isCinemaRoom(currentRoom)&&!canAdminPlayback()&&
     !!playerId&&roomState?.hostId===playerId&&roomState.hostCanReplace===true&&!!roomState.video?.media?.id;
 }
 function refreshPlaybackControls(){
-  const visible=CINEMA_ROOM_IDS.includes(currentRoom), admin=canAdminPlayback();
+  const visible=isCinemaRoom(currentRoom), admin=canAdminPlayback();
   const host=roomState?.hostId===playerId, permissions=roomState?.hostPlayback||{};
   const caps=playbackCapabilities(videoState.media);
   const approval=roomState?.activity?.suggestions;
@@ -1582,7 +1598,7 @@ $('pickCinemaSpotlight').onclick=()=>{
   });
 };
 function reportPlaybackMetadata(){
-  if(!authenticated||!socket.connected||!videoState.media||!CINEMA_ROOM_IDS.includes(currentRoom))return;
+  if(!authenticated||!socket.connected||!videoState.media||!isCinemaRoom(currentRoom))return;
   const media=videoState.media, video=meshVideo;
   const next={mediaId:media.id,revision:roomState?.playbackRevision};
   if(sourceHasPlayed)next.ready=true;
@@ -2142,7 +2158,7 @@ async function applyVideo(state){
     });
     if(!isVimeo)iframe.dataset.cinemaAudioSource=media.url;
     const source=new URL(media.url);
-    if(currentRoom===T1_CINEMA_ID&&meditationAudioActive){
+    if(isT1Template(currentRoom)&&meditationAudioActive){
       source.searchParams.set(isVimeo?'muted':'mute',isVimeo?'1':'true');
       if(!isVimeo)iframe.allow="autoplay 'none'; encrypted-media";
     }
@@ -2207,7 +2223,7 @@ $('liveBack').onclick=()=>cinemaAction('back',{delta:15});
 $('liveEdge').onclick=()=>cinemaAction('live');
 document.addEventListener('pointerdown',event=>{
   if(event.isTrusted)unlockMeditationAudio();
-  if(CINEMA_ROOM_IDS.includes(currentRoom)&&videoState.playing){
+  if(isCinemaRoom(currentRoom)&&videoState.playing){
     if(autoplayMuted){autoplayMuted=false;syncVolumeUi();}
     syncCinemaTransport();
   }
@@ -2216,12 +2232,12 @@ document.addEventListener('pointerup',event=>{
   if(event.isTrusted&&event.pointerType==='touch')unlockMeditationAudio();
 },true);
 function postureShortcut(code,shift,ctrl){
-  if(!CINEMA_ROOM_IDS.includes(currentRoom)||world.local?.userData.meditation)return null;
+  if(!isCinemaRoom(currentRoom)||world.local?.userData.meditation)return null;
   if(shift&&!ctrl)return code==='KeyE'?'prone':code==='KeyQ'?'chest':null;
   return ctrl&&!shift&&code==='KeyE'?'floor':null;
 }
 function performGameInteraction(key){
-  if(templeUi.isEntryOpen())return;
+  if(templeUi.isEntryOpen()||boardUi.isOpen())return;
   world.cancelTapNavigation();
   if(currentRoom===TEMPLE_ID&&templeUi.handleKey(key))return;
   if(key==='R'){requestProstration();return;}
@@ -2240,7 +2256,7 @@ function performGameInteraction(key){
   }
 }
 function gameplayKeyboardBlocked(event){
-  return policyGate.open||registrationPending||hostReplaceDialog.open||homepageActive||templeUi.isEntryOpen()||['cameraHelpPanel','templeModal'].includes(activeFunctionalPanel)||
+  return boardUi?.isOpen()||policyGate.open||registrationPending||hostReplaceDialog.open||homepageActive||templeUi.isEntryOpen()||['cameraHelpPanel','templeModal'].includes(activeFunctionalPanel)||
     event.isComposing||Boolean(event.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="dialog"]'));
 }
 world.gameplayKeyboardBlocked=gameplayKeyboardBlocked;
@@ -2251,7 +2267,7 @@ world.onTempleManualMove=()=>{
   if((activity?.kind==='flowers'||activity?.kind==='candle')&&!activity.placedAt&&!activity.returnAt)templeUi.handleKey('Q');
 };
 window.addEventListener('keydown',e=>{
-  if(!CINEMA_ROOM_IDS.includes(currentRoom)||gameplayKeyboardBlocked(e)||e.altKey||e.metaKey)return;
+  if(!isCinemaRoom(currentRoom)||gameplayKeyboardBlocked(e)||e.altKey||e.metaKey)return;
   const action=postureShortcut(e.code,e.shiftKey,e.ctrlKey);
   if(action){
     e.preventDefault();
@@ -2308,10 +2324,10 @@ function unlockMeditationAudio(){
   meditationMusic.play();
 }
 function updateMeditationAudio(position){
-  if(currentRoom===T1_CINEMA_ID&&position&&Math.hypot(position.x-MEDITATION_ENTRY.x,position.z-MEDITATION_ENTRY.z)<5){
+  if(isT1Template(currentRoom)&&position&&Math.hypot(position.x-MEDITATION_ENTRY.x,position.z-MEDITATION_ENTRY.z)<5){
     meditationMusic.prepare();
   }
-  const inside=currentRoom===T1_CINEMA_ID&&meditationAudioInside(position,meditationAudioActive);
+  const inside=isT1Template(currentRoom)&&meditationAudioInside(position,meditationAudioActive);
   if(inside===meditationAudioActive)return;
   meditationAudioActive=inside;
   document.body.classList.toggle('meditation-context',inside);
@@ -2334,13 +2350,13 @@ function updateMeditationAudio(position){
 }
 function syncCinemaMediaVolume(){
   const muted=volumeMuted||autoplayMuted||meditationAudioActive,volume=meditationAudioActive?0:volumeLevel;
-  const inMeditationRoom=meditationAudioActive&&currentRoom===T1_CINEMA_ID;
+  const inMeditationRoom=meditationAudioActive&&isT1Template(currentRoom);
   meditationMusic.setZone(inMeditationRoom,meditationGain());
   world?.woodenFishAudio?.setVolume(inMeditationRoom?meditationGain():0);
   if(vimeoPlayback){vimeoPlayback.player.setVolume(volume/100).catch(()=>{});vimeoPlayback.player.setMuted(muted).catch(()=>{});}
   if(meshVideo){meshVideo.volume=volume/100;meshVideo.muted=!meshVideo.dataset.pictureReady||muted;}
   if(ytPlayer){ytPlayer.setVolume?.(volume);muted?ytPlayer.mute?.():ytPlayer.unMute?.();}
-  if(currentRoom===T1_CINEMA_ID&&videoState.media?.type==='web'){
+  if(isT1Template(currentRoom)&&videoState.media?.type==='web'){
     const frame=world?.cinemaSurface?.querySelector('iframe[data-cinema-audio-source]');
     if(frame){
       // The native Dailymotion embed applies its audio settings on navigation.
@@ -2433,7 +2449,7 @@ function openMedia(intent){
   if(cinemaPanelRestricted()&&intent!=='tower')return;
   if(intent==='tower'){
     if(!plazaOwnerAccess||currentRoom!=='plaza')return toast('Chỉ tài khoản chủ quảng trường đã xác thực mới được quản lý nội dung');
-  }else if(!CINEMA_ROOM_IDS.includes(currentRoom)||!authenticated||
+  }else if(!isCinemaRoom(currentRoom)||!authenticated||
       intent==='host'&&!canAdminPlayback()&&roomState?.hostId!==playerId)return;
   saveMediaDraft();
   mediaIntent=intent;
@@ -2456,11 +2472,11 @@ $('queueAddBtn').onclick=()=>openMedia('queue');
 $('queuePreviewAdd').onclick=()=>openMedia('queue');
 document.querySelectorAll('[data-media-tab]').forEach(button=>button.onclick=()=>setMediaTab(button.dataset.mediaTab));
 $('mediaForm').addEventListener('input',saveMediaDraft);
-$('contactCinemaBtn').onclick=()=>{if(!CINEMA_ROOM_IDS.includes(currentRoom))return;$('contactFeedbackStatus').textContent='';openModal('contactCinemaModal');};
+$('contactCinemaBtn').onclick=()=>{if(!isCinemaRoom(currentRoom))return;$('contactFeedbackStatus').textContent='';openModal('contactCinemaModal');};
 $('contactFeedbackForm').addEventListener('submit',async event=>{event.preventDefault();const message=$('contactFeedbackText').value.trim();if(!message){$('contactFeedbackStatus').textContent='Vui lòng nhập nội dung trước khi gửi.';return;}const button=$('submitContactFeedback');button.disabled=true;$('contactFeedbackStatus').textContent='Đang gửi…';try{const response=await fetch('/api/contact/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message,roomId:currentRoom,playerName:$('nameInput').value})}),result=await response.json();if(!response.ok||!result.ok){const error=new Error(result.error||'SEND_FAILED');error.status=response.status;throw error;}$('contactFeedbackStatus').textContent=result.emailDelivered?'Đã gửi góp ý đến quản trị viên qua email.':'Đã lưu góp ý trong bảng quản trị. Email chưa được gửi.';$('contactFeedbackText').value='';}catch(error){$('contactFeedbackStatus').textContent=error.status===503?'Máy chủ chưa cấu hình dịch vụ email; tin nhắn chưa được gửi.':error.status===429?'Bạn vừa gửi liên hệ gần đây. Vui lòng đợi một chút rồi thử lại.':'Chưa gửi được tin nhắn. Vui lòng thử lại hoặc gửi qua email bên trên.';}finally{button.disabled=false;}});
 $('shareCinemaBtn').onclick=async()=>{
   const room=currentRoom;
-  if(!CINEMA_ROOM_IDS.includes(room))return;
+  if(!isCinemaRoom(room))return;
   const invite=new URL(location.pathname,location.origin);
   invite.searchParams.set('room',room);
   if(room===T1_CINEMA_ID&&canAdminPlayback()){
@@ -2479,7 +2495,7 @@ $('shareCinemaBtn').onclick=async()=>{
 };
 async function copyCinemaInvite(){const input=$('cinemaInviteUrl'),status=$('inviteCopyStatus');try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(input.value);else{input.focus();input.select();if(!document.execCommand('copy'))throw new Error('COPY_FAILED');}status.textContent='Đã sao chép liên kết mời.';}catch{status.textContent='Không sao chép tự động được. Hãy chọn và sao chép liên kết trong ô.';input.focus();input.select();}}
 $('copyCinemaInvite').onclick=copyCinemaInvite;$('nativeShareCinemaInvite').onclick=async()=>{try{await navigator.share({title:'Mời bạn vào '+(roomState?.name||'phòng chiếu'),text:'Cùng vào xem phim với mình trên Homeground Party.',url:$('cinemaInviteUrl').value});$('inviteCopyStatus').textContent='Đã mở bảng chia sẻ.';}catch(error){if(error.name!=='AbortError')$('inviteCopyStatus').textContent='Không mở được bảng chia sẻ. Bạn có thể sao chép liên kết.';}};
-$('fullscreenCinemaBtn').onclick=async()=>{if(!CINEMA_ROOM_IDS.includes(currentRoom))return;try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{$('fullscreenCinemaBtn').title='Trình duyệt không cho phép toàn màn hình';toast('Không thể bật toàn màn hình trong trình duyệt này');}};
+$('fullscreenCinemaBtn').onclick=async()=>{if(!isCinemaRoom(currentRoom))return;try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{$('fullscreenCinemaBtn').title='Trình duyệt không cho phép toàn màn hình';toast('Không thể bật toàn màn hình trong trình duyệt này');}};
 document.addEventListener('fullscreenchange',()=>{const active=!!document.fullscreenElement,button=$('fullscreenCinemaBtn');button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));button.title=active?'Thoát toàn màn hình':'Bật toàn màn hình';button.setAttribute('aria-label',button.title);});
 document.addEventListener('click',event=>{if(currentRoom!==TEMPLE_ID&&event.target.closest('#restoreFunctions')&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});});
 $('reportFunction').onclick=()=>{openModal('bugReportModal');};
@@ -2772,14 +2788,15 @@ function renderHomepage(){
     if(room.media&&room.playing){
       art.append(thumbnail(room.media),ui('span',room.media.title||'Đang chiếu','homepage-playing'));
     }else{
-      const roomArt=ui('span',null,'room-art'+(room.id==='outdoor'?' outdoor':room.id===T1_CINEMA_ID?' t1':''));
+      const roomArt=ui('span',null,'room-art'+(isOutdoorTemplate(room.id)?' outdoor':isT1Template(room.id)?' t1':''));
       roomArt.append(ui('span',null,'row-seats'));art.append(roomArt);
     }
     const information=ui('span',null,'homepage-room-info');
     const name=ui('strong',null,'homepage-room-name');
-    name.append(icon('cinema-room'),ui('span',room.name));
+    name.append(icon('cinema-room'),ui('span',(room.privateRoom?.access==='password'?'🔒 ':'')+room.name));
     information.append(name,ui('small',`${room.count} / ${room.capacity} người · ${
       room.id===currentRoom?'Bạn đang ở đây':room.open===false?'Đang ẩn':room.available?'Còn chỗ':'Đã đầy'}`));
+    if(room.privateRoom)information.append(ui('small',privateCinemaDescription(room.privateRoom.type)+' · Chủ phòng: '+room.privateRoom.ownerName+' · Còn '+privateTime(room.privateRoom.expiresAt-room.privateRoom.serverTime)));
     const arrow=icon('media-arrow');
     button.append(art,information,arrow);
     button.disabled=room.id!==currentRoom&&!canSelectCinema(room);
@@ -2863,8 +2880,8 @@ function refreshT1Actions(){
   const conflict=!!(gear?.eventFlag||gear?.wheelchairId||oxygen);
   let visible=false;
   for(const button of menu.querySelectorAll('[data-t1-action]')){
-    const allowed=canAdminPlayback()&&(currentRoom==='plaza'||CINEMA_ROOM_IDS.includes(currentRoom))||
-      currentRoom===T1_CINEMA_ID&&t1ActionEnabled(t1Settings,button.dataset.action);
+    const allowed=!isPrivateT1(currentRoom)&&(canAdminPlayback()&&(currentRoom==='plaza'||isCinemaRoom(currentRoom))||
+      currentRoom===T1_CINEMA_ID&&t1ActionEnabled(t1Settings,button.dataset.action));
     button.classList.toggle('hidden',!allowed);
     button.disabled=conflict;
     button.title=oxygen?'Hãy trả bình oxy trước.':conflict?'Hãy tháo cờ cầm tay hoặc rời xe lăn trước.':'';
@@ -2874,7 +2891,7 @@ function refreshT1Actions(){
   refreshPostureControls();
 }
 function refreshPostureControls(){
-  const cinema=CINEMA_ROOM_IDS.includes(currentRoom),menu=$('actionMenu'),u=world?.local?.userData;
+  const cinema=isCinemaRoom(currentRoom),menu=$('actionMenu'),u=world?.local?.userData;
   const target=postureTarget(u?.posture),oxygen=ownedOxygen();
   const active={prone:target==='prone',floor:target==='floor'||oxygen?.nextFloorPlacement||oxygen?.placement?.floorMode||
     oxygen?.floorMode&&oxygen.phase==='sittingTransition',chest:!!u?.chest?.active};
@@ -2884,11 +2901,11 @@ function refreshPostureControls(){
     button.setAttribute('aria-pressed',String(cinema&&!!active[button.dataset.action]));
   }
   $('postureHelp').classList.toggle('hidden',!cinema);
-  $('oxygenPostureHelp').classList.toggle('hidden',currentRoom!==T1_CINEMA_ID);
+  $('oxygenPostureHelp').classList.toggle('hidden',!isT1Template(currentRoom));
 }
 function postureExitState(){
   const u=world?.local?.userData;
-  if(!u||!CINEMA_ROOM_IDS.includes(currentRoom))return null;
+  if(!u||!isCinemaRoom(currentRoom))return null;
   const now=world.postureTime(),oxygen=ownedOxygen(),target=postureTarget(u.posture);
   const body=target!=='standing'||postureBusy(u.posture,now)||oxygen?.proneMode||oxygen?.floorMode||
     oxygen?.nextFloorPlacement||oxygen?.placement?.floorMode;
@@ -2902,9 +2919,10 @@ for(const id of ['actionsBtn','emoteToggle','cinemaActionBtn','gatheringActionBt
   $(id).onclick=()=>{refreshT1Actions();toggleFunctionalPanel('actionMenu');};
 }
 function requestAction(action){
+  if(isPrivateT1(currentRoom)&&isT1Action(action))return;
   world.cancelTapNavigation();
   if(action==='exit'||action==='stand'&&postureExitState()||POSTURE_ACTIONS.includes(action)){
-    if(!CINEMA_ROOM_IDS.includes(currentRoom)||joinPendingRoom)return;
+    if(!isCinemaRoom(currentRoom)||joinPendingRoom)return;
     const command=action==='stand'?'exit':action;
     if(command==='exit'&&postureExitState()?.disabled)return;
     socket.emit('player:posture',{action:command},res=>{if(!res?.ok)toast(actionError(res));});
@@ -2963,16 +2981,22 @@ function contextualAction(){
     return action?{action,id:u.meditation.id}:null;
   }
   if(currentRoom===TEMPLE_ID){
+    if(boardUi.match)return boardUi.context(world.local.position);
     const active=world.temple?.actions.get(playerId);
     if(active)return active.kind==='fishing'?null:{action:'templeStop',id:active.returnAt?'recovering':active.kind};
     if(world.blocksStandingMovement()||u.action||u.chest?.active)return null;
+
+    const flower=world.temple?.collectibleLotuses.nearby(world.local.position,world.postureTime());
+    if(flower&&!cloudIsMounted(u.templeRide))return {action:flower.type==='gold'?'collectGoldenLotus':'collectRedLotus',id:flower.id};
+    const boardContext=boardUi.context(world.local.position);if(boardContext)return boardContext;
     const id=templeNearby(world.local.position,{...world.meditationOccupancy,...world.temple?.stations},'fishing',playerId,
       (id,spot)=>spot.kind!=='sweep'||templeUi.stationAvailable(id));
     if(!id)return null;
     if(['lotus','ribbon'].includes(TEMPLE_STATIONS[id]?.kind))return null;
     if(id==='incense'||id.startsWith('hallIncense'))return null;
     const pad=templePad(id);
-    if(pad)return pad.outdoor||meditationFootwearReady(u.meditationFootwear,u.avatarAppearance)?{action:'meditationSit',id}:null;
+    if(pad&&world.isBlocked(pad.x,pad.z,.31,true))return null;
+    if(pad)return pad.outdoor||cloudIsMounted(u.templeRide)||meditationFootwearReady(u.meditationFootwear,u.avatarAppearance)?{action:'meditationSit',id}:null;
     return {action:'temple-'+id,id};
   }
   if(world.doorActor(world.local))return null;
@@ -2996,11 +3020,11 @@ function contextualAction(){
     if(door?.phase==='open'&&!postureExitState())return {action:'doorClose',id:door.id};
   }
   if(world.blocksStandingMovement())return null;
-  if(currentRoom===T1_CINEMA_ID&&u.meditationFootwear?.bare&&
+  if(isT1Template(currentRoom)&&u.meditationFootwear?.bare&&
     canRetrieveMeditationShoes(world.localMeditationShoes,world.local.position))return {action:'meditationShoes'};
   const chair=meditationAudioActive?null:world.nearestEventChair();
   if(chair)return {action:'sit',id:chair};
-  if(currentRoom===T1_CINEMA_ID&&!ownedOxygen()&&!u.chest?.active){
+  if(isT1Template(currentRoom)&&!ownedOxygen()&&!u.chest?.active){
     const cushion=nearestMeditationCushion(world.local.position,roomState?.meditation);
     if(cushion)return {action:'meditationSit',id:cushion.id};
   }
@@ -3010,7 +3034,7 @@ function contextualAction(){
   if(u.eventFlag&&!u.seated&&!world.seatPath&&!world.seatAction&&!u.action)return {action:'wave'};
   return null;
 }
-const contextualLabels={...Object.fromEntries(Object.entries(TEMPLE_STATIONS).filter(([,p])=>p.kind!=='fishing').map(([id,p])=>['temple-'+id,[p.label,'E']])),
+const contextualLabels={collectGoldenLotus:['Nhặt sen vàng','E'],collectRedLotus:['Nhặt sen đỏ','E'],boardPlay:['Chơi cờ ở bàn này','E'],boardWatch:['Xem trận cờ','E'],boardReopen:['Mở bàn cờ','E'],...Object.fromEntries(Object.entries(TEMPLE_STATIONS).filter(([,p])=>p.kind!=='fishing').map(([id,p])=>['temple-'+id,[p.label,'E']])),
   templeStop:['Dừng nghi thức','Q'],templeRhythmStart:['Gõ mõ tụng kinh','E'],seat:['Ngồi trên ghế','E'],sit:['Ngồi xe lăn','E'],
   exit:['Rời xe lăn','E'],wave:['Vẫy cờ','E'],oxygen:['Sử dụng bình oxy','E'],
   doorOpen:['Mở cửa','E'],doorClose:['Đóng cửa','Q'],
@@ -3109,17 +3133,17 @@ function canStartProstration(){
   const p=world.local?.position,u=world.local?.userData;
   const outdoors=p&&currentRoom===TEMPLE_ID&&templeOutdoorWorship(p.x,p.z);
   return p&&(currentRoom===TEMPLE_ID?outdoors||templeInHall(p.x,p.z)&&p.x<=TEMPLE_STEP:meditationAudioActive&&p.x<=MEDITATION_STEP_X)&&!world.blocksStandingMovement()&&
-    (outdoors||meditationFootwearReady(u.meditationFootwear,u.avatarAppearance))&&!u.seated&&!u.wheelchairId&&
+    (outdoors||currentRoom===TEMPLE_ID&&cloudIsMounted(u.templeRide)||meditationFootwearReady(u.meditationFootwear,u.avatarAppearance))&&!u.seated&&!u.wheelchairId&&
     !u.chest?.active&&!u.eventFlag&&!u.action&&!world.seatAction&&!ownedOxygen();
 }
 function hasProstrationTarget(){
   if(templeUi.isEntryOpen())return false;
   if(!canStartProstration())return false;
   const p=world.local.position,occupancy=world.meditationOccupancy,reservations=world.temple?.stations;
-  const cell=`${Math.round(p.x*2)},${Math.round(p.z*2)}`;
+  const cell=`${Math.round(p.x*2)},${Math.round(p.z*2)},${cloudIsMounted(world.local.userData.templeRide)}`;
   if(prostrationTargetCache?.cell===cell&&prostrationTargetCache.occupancy===occupancy&&prostrationTargetCache.reservations===reservations)return prostrationTargetCache.available;
   const target=currentRoom===TEMPLE_ID?
-    findProstrationCushion(p,{...occupancy,...reservations},(x,z)=>world.isBlocked(x,z),undefined,templeProstrationLayout(p.x,p.z),playerId):
+    findProstrationCushion(p,{...occupancy,...reservations},(x,z)=>world.isBlocked(x,z,.31,true),undefined,cloudIsMounted(world.local.userData.templeRide)?{...templeProstrationLayout(p.x,p.z),pads:templeProstrationLayout(p.x,p.z).pads.filter(pad=>Math.hypot(p.x-pad.x,p.z-pad.z)<2.45)}:templeProstrationLayout(p.x,p.z),playerId):
     findProstrationCushion(p,occupancy,(x,z)=>meditationBlocked(x,z,.31)||
     meditationOccupantBlocked(x,z,.31,occupancy,playerId,p));
   prostrationTargetCache={cell,occupancy,reservations,available:!!target};
@@ -3130,7 +3154,7 @@ function requestProstration(){
   if(!canStartProstration()||meditationPending)return;
   unlockMeditationAudio();
   meditationPending=true;
-  socket.timeout(3500).emit('t1:meditation-sit',{kind:'prostration'},(error,result)=>{
+  socket.timeout(7000).emit('t1:meditation-sit',{kind:'prostration'},(error,result)=>{
     meditationPending=false;
     if(!error&&result?.ok)return;
     toast(result?.error==='MEDITATION_NO_CUSHION'?'Không có bồ đoàn trống.':'Chưa thể quỳ lạy ở vị trí này.');
@@ -3139,6 +3163,7 @@ function requestProstration(){
 }
 $('prostrationPrompt').onclick=requestProstration;
 $('templePrayerPrompt').onclick=()=>performGameInteraction('T');
+$('templeCloudPatriarchPrompt').onclick=()=>performGameInteraction('B');
 function controlSeatedMeditation(key){
   const session=world.local?.userData.meditation;
   if(!session||meditationPending)return;
@@ -3169,6 +3194,14 @@ function handleContextInteraction(key){
     controlSeatedMeditation(key??contextualLabels[context?.action]?.[1]);return true;
   }
   if(!context)return false;
+  if(context.action==='collectGoldenLotus'||context.action==='collectRedLotus'){
+    if(!key||key==='E')socket.timeout(5000).emit('temple:collect-lotus',{id:context.id},(error,result)=>{
+      if(result?.ok)toast(`Nhặt ${result.type==='gold'?'sen vàng':'sen đỏ'} · +${result.amount} ${result.currency==='copper'?'Đồng':'Bạc'}`);
+      else toast(result?.error==='LOTUS_DISTANCE'?'Hãy đến gần hoa sen.':'Không thể nhặt hoa sen này.');
+    });
+    return true;
+  }
+  if(context.action.startsWith('board')){if(!key||key==='E'){if(context.action==='boardReopen')boardUi.reopen();else boardUi.configure(context.id);}return true;}
   if(context.action==='templeStop'){
     if(!key||key==='Q')socket.emit('temple:activity',{command:'cancel'},()=>{});
     return true;
@@ -3188,9 +3221,9 @@ function handleContextInteraction(key){
     if(key==='Q')return false;
     if(meditationPending)return true;
     world.woodenFishAudio?.unlock();meditationPending=true;
-    socket.timeout(3500).emit('t1:meditation-sit',{id:context.id},(error,result)=>{
+    socket.timeout(7000).emit('t1:meditation-sit',{id:context.id},(error,result)=>{
       meditationPending=false;
-      if(currentRoom!==T1_CINEMA_ID&&currentRoom!==TEMPLE_ID||!error&&result?.ok)return;
+      if(!isT1Template(currentRoom)&&currentRoom!==TEMPLE_ID||!error&&result?.ok)return;
       toast(result?.error==='MEDITATION_OCCUPIED'?'Bồ đoàn đã có người.':'Chưa thể ngồi thiền ở vị trí này.');
     });
     world.focusControls();return true;
@@ -3216,7 +3249,7 @@ function handleContextInteraction(key){
     doorInteractionPending=true;
     socket.timeout(3500).emit('t1:door',{id:context.id,action:open?'open':'close'},(error,result)=>{
       doorInteractionPending=false;
-      if(currentRoom!==T1_CINEMA_ID&&currentRoom!==TEMPLE_ID||!error&&result?.ok)return;
+      if(!isT1Template(currentRoom)&&currentRoom!==TEMPLE_ID||!error&&result?.ok)return;
       if(result?.error==='DOOR_OBSTRUCTED')toast('Có người hoặc vật trong khoảng mở cửa.');
       else if(result?.error==='DOOR_DISTANCE')toast('Hãy đến gần cửa hơn.');
       else if(result?.error!=='DOOR_STATE')toast('Chưa thể thao tác với cửa.');
@@ -3240,15 +3273,15 @@ const ownedOxygen=()=>world?.oxygen?.owned(playerId);
 let oxygenPending=false;
 let oxygenSeatRequest=null;
 function sendOxygen(action,id){
-  if(oxygenPending||currentRoom!==T1_CINEMA_ID||joinPendingRoom)return;
+  if(oxygenPending||!isT1Template(currentRoom)||joinPendingRoom)return;
   oxygenPending=true;
   socket.timeout(3500).emit('oxygen:action',{action,id},(error,result)=>{
     oxygenPending=false;
-    if(currentRoom===T1_CINEMA_ID&&(error||!result?.ok))toast(oxygenErrors[result?.error]||'Không thể thao tác với bình oxy.');
+    if(isT1Template(currentRoom)&&(error||!result?.ok))toast(oxygenErrors[result?.error]||'Không thể thao tác với bình oxy.');
   });
 }
 function syncOxygenPosition(action,id,attempt=0){
-  if(currentRoom!==T1_CINEMA_ID||joinPendingRoom||!world.local)return;
+  if(!isT1Template(currentRoom)||joinPendingRoom||!world.local)return;
   socket.timeout(2200).emit('player:move',world.getLocalPosition(),(error,result)=>{
     if(!error&&result?.ok)sendOxygen(action,id);
     else if(attempt<2&&result?.error==='RATE_LIMIT')setTimeout(()=>syncOxygenPosition(action,id,attempt+1),180);
@@ -3301,7 +3334,7 @@ function syncOxygen(state){
   if(!item||oxygenSeatRequest?.owner!==playerId)oxygenSeatRequest=null;
   else if(oxygenSeatRequest?.id===item.id&&item.phase==='carrying'&&before==='lowering'){
     const {seat}=oxygenSeatRequest;oxygenSeatRequest=null;
-    queueMicrotask(()=>{if(currentRoom===T1_CINEMA_ID)selectCinemaSeat(seat);});
+    queueMicrotask(()=>{if(isT1Template(currentRoom))selectCinemaSeat(seat);});
   }
 }
 socket.on('oxygen:state',syncOxygen);
@@ -3357,7 +3390,7 @@ function readTouchState(context=contextualAction()){
   const templeStationAvailable=!context?.action.startsWith('temple-')||templeUi.stationAvailable(context.id);
   if(contextLabel&&contextLabel[1]!=='Q'&&context.action!=='exit'&&templeStationAvailable){
     const label=cinema?({seat:'Ngồi xuống',oxygen:'Cầm bình oxy'}[context.action]??contextLabel[0]):contextLabel[0];
-    interact={label,key:contextKey,plain:cinema||context.action==='meditationSit'||context.action.startsWith('temple-')};
+    interact={label,key:contextKey,plain:cinema||context.action==='meditationSit'||context.action.startsWith('collect')||context.action.startsWith('temple-')};
   }
   else if(currentRoom==='plaza'&&world.nearTicket())interact={label:'Quầy vé'};
   if(postureExit)exit={label:postureExit.stand?'Đứng dậy':'Dừng ôm ngực',disabled:postureExit.disabled};
@@ -3369,7 +3402,7 @@ function readTouchState(context=contextualAction()){
     if(exit||world.seatAction||world.seatPath||doorInteractionPending||icuPending||oxygenPending)interact=null;
   }
   const ritual=currentRoom===TEMPLE_ID?templeUi.ritualContext():null;
-  return {interact,exit,hideInactive:true,prayer:ritual?.prayer?ritual.prayer==='prayer'?'Cầu nguyện, lạy nhẹ':ritual.prayer==='incense'?'Thắp hương':'Thắp hương, cầu nguyện':null,
+  return {interact,exit,hideInactive:true,prayer:ritual?.prayer?ritual.prayer==='prayer'?'Khấn':ritual.prayer==='incense'?'Thắp hương':'Thắp hương, cầu nguyện':null,
     patriarch:ritual?.patriarchNearby,prostration:!(currentRoom===TEMPLE_ID&&templeUi.ribbonContext())&&hasProstrationTarget()};
 }
 const touchControls=mountMobileControls($('touchControls'),world,{
@@ -3419,9 +3452,10 @@ setInterval(()=>{
   const context=contextualAction();
   $('prostrationPrompt').classList.toggle('hidden',!hasProstrationTarget());
   const templeRitual=currentRoom===TEMPLE_ID?templeUi.ritualContext():null;
+  $('templeCloudPatriarchPrompt').classList.toggle('hidden',!(templeRitual?.patriarchNearby&&cloudIsMounted(world.local?.userData.templeRide)&&context?.action==='meditationSit'));
   const templePrayer=$('templePrayerPrompt');
   templePrayer.classList.toggle('hidden',!templeRitual?.prayer);
-  const prayerLabel=templeRitual?.prayer==='prayer'?'Cầu nguyện, lạy nhẹ':templeRitual?.prayer==='incense'?'Thắp hương':'Thắp hương, cầu nguyện';
+  const prayerLabel=templeRitual?.prayer==='prayer'?'Khấn':templeRitual?.prayer==='incense'?'Thắp hương':'Thắp hương, cầu nguyện';
   if($('templePrayerLabel').textContent!==prayerLabel)$('templePrayerLabel').textContent=prayerLabel;
   refreshContextPrompt(context);
   touchControls.refresh(context);
@@ -3429,8 +3463,3 @@ setInterval(()=>{
   $('returnEventChair').classList.toggle('hidden',!returnable);
   $('returnEventChair').disabled=!returnable||!!returnable.portal||equipmentPending;
 },100);
-
-
-
-
-

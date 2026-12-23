@@ -1,11 +1,12 @@
 import * as T from 'three';
-import {TEMPLE_FORTUNE_CUPS,TEMPLE_DRUM,TEMPLE_DRUMSTICK_MODEL,TEMPLE_DRUMSTICK_RESTS,TEMPLE_POND,templePlantDisplayPlot,TEMPLE_PLOTS,TEMPLE_RIBBON_SLOTS,TEMPLE_DECOR_RIBBONS,
-  templeIncenseSite,templeLeaves,TEMPLE_SHEDDING_TREES,TEMPLE_PLANTED_SWEEP_TREES} from './temple-layout.js?v=20261218-07';
-import {templeEase as ease,templeSweepStroke} from './temple-activities.js?v=20261218-07';
-import {TEMPLE_FISH_CAST_MS,TEMPLE_INCENSE_IGNITE,TEMPLE_INCENSE_PLACE,TEMPLE_RIBBON_ATTACH,TEMPLE_SWEEP_READY,templeGrowth} from './temple-rules.js?v=20261216-01';
-import {sampleTemplePerformance} from './temple-performance.js?v=20261218-07';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {TEMPLE_FORTUNE_CUPS,TEMPLE_DRUM,TEMPLE_DRUMSTICK_MODEL,TEMPLE_DRUMSTICK_RESTS,TEMPLE_POND,templePlantDisplayPlot,TEMPLE_PLOTS,TEMPLE_GARDEN_GRID,TEMPLE_RIBBON_SLOTS,TEMPLE_DECOR_RIBBONS,
+  templeIncenseSite,templeLeaves,templeGardenDisplayPlants,TEMPLE_SHEDDING_TREES,TEMPLE_PLANTED_SWEEP_TREES} from './temple-layout.js?v=20261221-01';
+import {templeEase as ease,templeSweepStroke} from './temple-activities.js?v=20261220-02';
+import {TEMPLE_FISH_CAST_MS,TEMPLE_INCENSE_IGNITE,TEMPLE_INCENSE_PLACE,TEMPLE_RIBBON_ATTACH,TEMPLE_SWEEP_READY,templePlantVisualGrowth,templePlantGrowthStage} from './temple-rules.js?v=20261222-garden2';
+import {sampleTemplePerformance} from './temple-performance.js?v=20261220-02';
 import {buildTempleBroom} from './temple-broom.js';
-import {makeTemplePlant} from './temple-merch-models.js?v=20261218-06';
+import {makeTemplePlantStage} from './temple-merch-models.js?v=20261221-01';
 
 const clamp=T.MathUtils.clamp,lerp=T.MathUtils.lerp,pi=Math.PI;
 const hand=(x,y,z,grip=.83)=>[x,y,z,0,1,0,0,0,1,grip];
@@ -49,20 +50,85 @@ export function buildTempleActivityView(root,world,architecture,{batch,setInstan
   });
   const leafMesh=batch(root,leafGeo,leafMat,Array(leafCapacity).fill(hidden));
   leafMesh.frustumCulled=false;
-  const plants=new Map(),plantStyles=new Map(),growthRoot=new T.Group();root.add(growthRoot);
+  const plantStyles=new Map(),growthRoot=new T.Group();growthRoot.name='temple-growing-plants';root.add(growthRoot);
   const leaves=new T.SphereGeometry(1,9,7);
   const makePart=(parent,geo,material,x,y,z,sx=1,sy=1,sz=1)=>{const p=mesh(parent,geo,material,x,y,z);p.scale.set(sx,sy,sz);return p;};
-  let previousPlants;
-  function makePlant(plant){
-    const plot=templePlantDisplayPlot(plant.plotId);
-    if(!plot)return null;
-    if(!plantStyles.has(plant.seedId)){
-      const prototype=makeTemplePlant(plant.seedId).root;
-      prototype.visible=false;growthRoot.add(prototype);plantStyles.set(plant.seedId,prototype);
+  const treeMatrix=new T.Matrix4(),treeInstance=new T.Matrix4(),treeTransform=new T.Object3D();
+  function plantStyle(seedId,stage){
+    const key=seedId+'/'+stage;
+    if(plantStyles.has(key))return plantStyles.get(key);
+    const prototype=makeTemplePlantStage(seedId,stage).root;
+    prototype.updateMatrixWorld(true);
+    const bounds=new T.Box3().setFromObject(prototype),size=bounds.getSize(new T.Vector3());
+    const groups=new Map(),geometries=new Set(),materials=new Set();
+    prototype.traverse(part=>{
+      if(!part.isMesh)return;
+      geometries.add(part.geometry);materials.add(part.material);
+      if(!part.visible)return;
+      if(!groups.has(part.material))groups.set(part.material,[]);
+      for(let i=0;i<(part.isInstancedMesh?part.count:1);i++){
+        const geometry=part.geometry.index?part.geometry.toNonIndexed():part.geometry.clone();
+        if(part.isInstancedMesh){part.getMatrixAt(i,treeInstance);treeMatrix.multiplyMatrices(part.matrixWorld,treeInstance);}
+        else treeMatrix.copy(part.matrixWorld);
+        groups.get(part.material).push(geometry.applyMatrix4(treeMatrix));
+      }
+      if(part.isInstancedMesh)part.dispose();
+    });
+    geometries.forEach(g=>g.dispose());
+    for(const material of materials)if(!groups.has(material))material.dispose();
+    const parts=[...groups].map(([material,shapes])=>{
+      const geometry=mergeGeometries(shapes);shapes.forEach(shape=>shape.dispose());
+      return {geometry,material,mesh:null};
+    });
+    const style={seedId,stage,bounds,size,parts,capacity:0,signature:''};plantStyles.set(key,style);return style;
+  }
+  function updatePlants(records,now,camera){
+    const groups=new Map();
+    for(const plant of templeGardenDisplayPlants(records)){
+      const plot=templePlantDisplayPlot(plant);
+      if(!plot||Math.hypot(plot.x-camera.x,plot.z-camera.z)>130)continue;
+      const t=templePlantVisualGrowth(plant,now),stage=templePlantGrowthStage(t);
+      const progress=Math.floor(t*1000)/1000;
+      const style=plantStyle(plant.seedId,stage);
+      if(!groups.has(style))groups.set(style,[]);
+      groups.get(style).push({plant,plot,progress});
     }
-    const object=plantStyles.get(plant.seedId).clone();object.visible=true;
-    object.name='temple-plant-'+plot.id;object.position.set(plot.x,.12,plot.z);growthRoot.add(object);
-    return {object,canopy:object.children[0]};
+    for(const style of plantStyles.values()){
+      const group=groups.get(style)??[];
+      const signature=group.map(({plant,plot,progress})=>plant.plotId+':'+plot.id+':'+progress).join('|');
+      if(style.signature===signature)continue;
+      style.signature=signature;
+      if(group.length>style.capacity){
+        style.capacity=Math.max(group.length,Math.min(65,Math.max(4,style.capacity*2)));
+        for(const [index,part] of style.parts.entries()){
+          if(part.mesh){part.mesh.removeFromParent();part.mesh.dispose();}
+          part.mesh=new T.InstancedMesh(part.geometry,part.material,style.capacity);
+          part.mesh.name='temple-plant-'+style.seedId+'-stage-'+style.stage+'-'+index;
+          part.mesh.receiveShadow=true;part.mesh.castShadow=style.stage>=2;
+          part.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);growthRoot.add(part.mesh);
+        }
+      }
+      const mature=group.length?plantStyle(style.seedId,3):null;
+      for(const [index,{plant,plot,progress}] of group.entries()){
+        const size=.26+.74*progress,width=Math.min(1.66,Math.max(mature.size.x,mature.size.z))*size;
+        const sy=mature.size.y*size/Math.max(.01,style.size.y),sx=width/Math.max(.01,style.size.x,style.size.z);
+        if(plant.seedId==='lotus')treeTransform.scale.setScalar(1);
+        else treeTransform.scale.set(sx,sy,sx);
+        treeTransform.position.set(plot.x,TEMPLE_GARDEN_GRID.soilTop-style.bounds.min.y*treeTransform.scale.y,plot.z);
+        treeTransform.rotation.set(0,0,0);treeTransform.updateMatrix();
+        for(const part of style.parts)part.mesh.setMatrixAt(index,treeTransform.matrix);
+      }
+      for(const part of style.parts)if(part.mesh){
+        part.mesh.count=group.length;part.mesh.instanceMatrix.needsUpdate=true;part.mesh.computeBoundingSphere();
+      }
+    }
+    growthRoot.userData.plantCount=[...groups.values()].reduce((total,group)=>total+group.length,0);
+  }
+  function disposePlants(){
+    for(const style of plantStyles.values())for(const part of style.parts){
+      part.mesh?.removeFromParent();part.mesh?.dispose();part.geometry.dispose();part.material.dispose();
+    }
+    growthRoot.removeFromParent();plantStyles.clear();
   }
   const ribbonGeo=new T.PlaneGeometry(.24,1,3,7);ribbonGeo.translate(0,-.5,0);
   const ribbonMat=mat('#ffffff',.99);ribbonMat.side=T.DoubleSide;
@@ -93,7 +159,8 @@ export function buildTempleActivityView(root,world,architecture,{batch,setInstan
       const changed=status.cycle!==item.cycle||status.tree?.growthAt!==item.growthAt;
       if(changed){item.cycle=status.cycle;item.growthAt=status.tree?.growthAt;item.fallen=status.leaves??templeLeaves(item.tree,item.cycle);item.finished={};item.landed={};}
       const moves=status.moves??{};
-      const height=item.tree.trunkHeight*(item.tree.growthAt!=null?.1+.9*ease(templeGrowth({plantedAt:item.tree.growthAt,growthMs:86_400_000},now)):1);
+      const growth=item.tree.growthAt!=null?templePlantVisualGrowth({plantedAt:item.tree.growthAt,growthMs:item.tree.growthMs??86_400_000},now):1;
+      const height=item.tree.trunkHeight*(.26+.74*growth),leafSize=.55+.45*growth;
       if(!changed&&!Object.keys(moves).length&&!item.fallen?.some((p,i)=>p.fallAt&&!item.landed[i]))continue;
       for(let i=0;i<item.count;i++){
         const p=item.fallen[i],m=moves[i];
@@ -105,23 +172,12 @@ export function buildTempleActivityView(root,world,architecture,{batch,setInstan
         if(p?.fallAt&&fall===0)item.landed[i]=true;
         leavesDirty=true;
         setInstance(leafMesh,item.offset+i,p&&fall<1&&!(m?.collected&&t===1)?{x:m?lerp(m.from.x,m.to.x,t):lerp(p.x,item.tree.x,fall)+Math.sin(fall*9+i)*fall*(1-fall)*.7,y:.025+.018*Math.sin(t*pi)+fall*height,z:m?lerp(m.from.z,m.to.z,t):lerp(p.z,item.tree.z,fall)+Math.cos(fall*11+i)*fall*(1-fall)*.7,
-          ry:m?lerp(m.from.angle,m.to.angle,t):p.angle,sx:p.size*(p.petal?.8:['bamboo','areca','coconut','pine'].includes(item.tree.style)?.38:1),sz:p.size,sy:p.size,
-          color:p.petal?(item.tree.petalColor??'#ed9fc2'):item.tree.style==='bamboo'?'#71984f':['#a28342','#73553c','#9c6f44','#82794d'][i%4],rx:fall*Math.sin(seconds*4+i),rz:fall*Math.cos(seconds*3+i)}:hidden);
+          ry:m?lerp(m.from.angle,m.to.angle,t):p.angle,sx:p.size*leafSize*(p.petal&&growth>=.5?.8:['bamboo','areca','coconut','pine'].includes(item.tree.style)?.38:1),sz:p.size*leafSize,sy:p.size*leafSize,
+          color:p.petal&&growth>=.5?(item.tree.petalColor??'#ed9fc2'):item.tree.style==='bamboo'?'#71984f':['#a28342','#73553c','#9c6f44','#82794d'][i%4],rx:fall*Math.sin(seconds*4+i),rz:fall*Math.cos(seconds*3+i)}:hidden);
       }
     }
     if(leavesDirty){leafMesh.instanceMatrix.needsUpdate=true;if(leafMesh.instanceColor)leafMesh.instanceColor.needsUpdate=true;}
-    if(state.plants!==previousPlants){
-      previousPlants=state.plants;
-      const visible=new Set((state.plants??[]).map(plant=>plant.plotId));
-      for(const [id,model] of plants)if(!visible.has(id)){model?.object.removeFromParent();plants.delete(id);}
-    }
-    for(const plant of state.plants??[]){
-      if(!plants.has(plant.plotId))plants.set(plant.plotId,makePlant(plant));
-      const model=plants.get(plant.plotId);if(!model)continue;
-      const t=templeGrowth(plant,now),size=.10+.90*ease(t);
-      model.object.scale.setScalar(size);
-      model.canopy.rotation.z=.02*Math.sin(seconds*1.54+plant.plantedAt%7)*t;
-    }
+    updatePlants(state.plants??[],now,world.camera.position);
     const records=state.ribbons??[],signature=records.map(r=>r.id).join('|');
     if(signature!==ribbonSignature){
       ribbonSignature=signature;
@@ -403,7 +459,7 @@ export function buildTempleActivityView(root,world,architecture,{batch,setInstan
           }
         }else{
           const plot=TEMPLE_PLOTS.find(p=>p.id===action.id);
-          if(plot)object.position.copy(right).lerp(target.set(plot.x,.126,plot.z),progress(1880,2520,age));
+          if(plot)object.position.copy(right).lerp(target.set(plot.x,TEMPLE_GARDEN_GRID.soilTop,plot.z),progress(1880,2520,age));
           object.visible=age>1460&&age<2660&&!action.returnAt;
         }
       }
@@ -411,5 +467,5 @@ export function buildTempleActivityView(root,world,architecture,{batch,setInstan
     for(const [key,at] of impact)if(now-at>1500)impact.delete(key);
     return caught;
   }
-  return {sceneState,toolState,highlightRibbon(id){highlighted=id;highlightUntil=performance.now()+11_000;}};
+  return {sceneState,toolState,disposePlants,highlightRibbon(id){highlighted=id;highlightUntil=performance.now()+11_000;}};
 }

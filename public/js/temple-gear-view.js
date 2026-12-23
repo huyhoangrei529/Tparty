@@ -10,7 +10,7 @@ const staffTilt=new T.Quaternion().setFromEuler(new T.Euler(.035,0,-.115));
 const grip=[null,[.51,.99,.265,0,-1,0,0,0,1,.83]];
 const footSpace=.31;
 const handPoint=new T.Vector3(),backPoint=new T.Vector3(),backRotation=new T.Quaternion(),bodyRotation=new T.Quaternion();
-const backTilt=new T.Quaternion().setFromEuler(new T.Euler(0,.08,-1.02));
+
 const corner=new T.Vector3(),handRotation=new T.Quaternion();
 
 function cached(map,id,build){
@@ -34,59 +34,100 @@ export function disposeTempleGear(avatar){
   u.weaponVisual=u.cloudVisual=null;
 }
 
-function updateWeapon(avatar,item,hold,quality,time,pose,groundPlacement){
+function updateWeapon(avatar,item,hold,quality,time,pose,groundPlacement,groundAt){
   const u=avatar.userData,haloKey=item?.id;
   if(u.weaponVisual?.key!==haloKey){
     release(u.weaponVisual);u.weaponVisual=null;
     if(item){
       const model=cached(weapons,item.id,()=>buildTempleWeapon(item));
       const halo=item.premium?cached(halos,haloKey,()=>buildWeaponHalo(item,false)):null;
-      const effects=halo&&gearEffects(model,item);
       const bounds=new T.Box3().setFromObject(model);
+      const length=bounds.max.y-bounds.min.y;
+      const tilt=-T.MathUtils.clamp(.88+(length-1.7)*.27,.86,1.13);
+      const backTilt=new T.Quaternion().setFromEuler(new T.Euler(0,.08,tilt));
+      const backOffset=new T.Vector3(-.18,1.16-(bounds.max.y+bounds.min.y)*.5*Math.cos(tilt),
+        -.30-Math.min(.18,Math.max(.05,bounds.max.z)));
+      const effects=halo&&gearEffects(model,item);
       avatar.add(model);
       if(halo)avatar.add(halo);
-      u.weaponVisual={key:haloKey,model,halo,effects,bounds,carry:0,lastTime:time,haloEffects:halo&&gearEffects(halo,item,{halo:true}),
+      u.weaponVisual={key:haloKey,model,halo,effects,bounds,backOffset,backTilt,carry:0,lastTime:time,haloEffects:halo&&gearEffects(halo,item,{halo:true}),
         ringA:model.getObjectByName('staff-ring-outer'),ringB:model.getObjectByName('staff-ring-inner')};
     }
   }
   if(!u.weaponVisual)return;
-  const visual=u.weaponVisual,{model,halo,effects,ringA,ringB,bounds}=visual;
+  const visual=u.weaponVisual,{model,halo,effects,ringA,ringB,bounds,backOffset,backTilt}=visual;
   model.visible=true;
   if(halo)halo.visible=true;
   const dt=Math.max(0,Math.min(.1,time-visual.lastTime));visual.lastTime=time;
-  visual.carry=T.MathUtils.damp(visual.carry,hold?0:1,13,dt);
-  if(visual.carry<.002)visual.carry=0;
-  if(visual.carry>.998)visual.carry=1;
-  if(hold){
-    pose({weight:0,handWeight:1-visual.carry,hands:grip,elbowPoles:[null,[1,-.65,-.38]],thumbGrip:.69});
-    u.actionPoseApplied=true;
+  const wrist=u.armJoints[1].wrist,torso=u.upperBodyRig;
+  if(groundPlacement&&!visual.groundPoint){
+    visual.groundPoint=new T.Vector3(groundPlacement.x,groundPlacement.y-bounds.min.y,groundPlacement.z);
+    visual.placeTime=groundAt/1000;visual.retrieveTime=null;visual.placeAmount=0;
   }
-  const wrist=u.armJoints[1].wrist;
-  avatar.getWorldQuaternion(orientation).invert();
-  handPoint.set(.006,-.086,.048);
-  avatar.worldToLocal(wrist.localToWorld(handPoint));
-  handRotation.copy(staffTilt);
-  const torso=u.upperBodyRig;
-  torso.getWorldQuaternion(bodyRotation);
-  backRotation.copy(orientation).multiply(bodyRotation).multiply(backTilt);
-  backPoint.set(-.18,1.12,-.36);
-  avatar.worldToLocal(torso.localToWorld(backPoint));
-  // Keep the full weapon above the local floor even when the torso bows.
-  let minimum=Infinity;
-  for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z]){
-    minimum=Math.min(minimum,corner.set(x,y,z).applyQuaternion(backRotation).y+backPoint.y);
+  if(!groundPlacement&&visual.groundPoint&&visual.retrieveTime==null){
+    visual.retrieveTime=time;visual.retrieveFrom=visual.placeAmount;
   }
-  backPoint.y+=Math.max(0,.065-minimum);
-  if(groundPlacement&&!visual.groundPoint)visual.groundPoint=new T.Vector3(groundPlacement.x,groundPlacement.y-bounds.min.y,groundPlacement.z);
-  const keepGround=!!groundPlacement||hold&&!!visual.groundPoint;
-  visual.groundBlend=T.MathUtils.damp(visual.groundBlend??0,keepGround?1:0,11,dt);
-  if(visual.groundPoint){
-    const localGround=avatar.worldToLocal(corner.copy(visual.groundPoint));
-    backPoint.lerp(localGround,visual.groundBlend);backRotation.slerp(orientation,visual.groundBlend);
-    if(hold&&visual.carry===0||!keepGround&&visual.groundBlend<.002){visual.groundPoint=null;visual.groundBlend=0;}
+  const smooth=t=>T.MathUtils.smoothstep(t,0,1);
+  const ground=visual.groundPoint;
+  if(ground){
+    if(model.parent!==avatar)avatar.attach(model);
+    const placing=visual.retrieveTime==null;
+    const age=time-(placing?visual.placeTime:visual.retrieveTime);
+    const amount=placing?smooth(age/.70):visual.retrieveFrom*(1-smooth((age-.25)/.70));
+    if(placing)visual.placeAmount=amount;
+    const reach=placing?1-smooth((age-.70)/.25):visual.retrieveFrom<.999?1:smooth(age/.25);
+    const localGround=avatar.worldToLocal(corner.copy(ground));
+    avatar.getWorldQuaternion(orientation).invert();
+    handRotation.copy(staffTilt).slerp(orientation,amount);
+    // Bend the body toward the grip while the planted legs support it.
+    if(reach>.001){
+      const bend=amount*reach;
+      const side=Math.sign(localGround.x)||1;
+      pose({weight:bend,handWeight:0,drop:.27,sway:side*.17,leanZ:-side*.23,
+        leanX:Math.max(-.15,Math.min(.20,localGround.z*.27)),feet:[[-.15,0,.04],[.15,0,-.035]]});
+      pose({weight:0,handWeight:1,hands:grip,elbowPoles:[null,[1,-.65,-.38]],thumbGrip:.69});
+    }
+    handPoint.set(.006,-.086,.048);
+    avatar.worldToLocal(wrist.localToWorld(handPoint));
+    const desired=handPoint.clone().lerp(localGround,amount);
+    if(reach>.001){
+      const wristTarget=desired.clone().add(new T.Vector3(-.006,.086,-.048));
+      pose({weight:0,handWeight:reach,hands:[null,[...wristTarget,0,-1,0,0,0,1,.83]],
+        fixedHands:[false,true],elbowPoles:[null,[1,-.65,-.38]],thumbGrip:.69});
+      u.actionPoseApplied=true;
+      if(amount<.999&&reach>.99){
+        handPoint.set(.006,-.086,.048);
+        avatar.worldToLocal(wrist.localToWorld(handPoint));
+        desired.copy(handPoint);
+      }
+    }
+    model.position.copy(desired);model.quaternion.copy(handRotation);
+    visual.carry=0;
+    if(!placing&&age>=.95){visual.groundPoint=null;visual.retrieveTime=null;}
+  }else{
+    visual.carry=T.MathUtils.damp(visual.carry,hold?0:1,13,dt);
+    if(visual.carry<.002)visual.carry=0;
+    if(visual.carry>.998)visual.carry=1;
+    // The settled back attachment is a child of the animated torso. No world
+    // height adjustment can detach it from the torso during a bow.
+    if(visual.carry===1&&!hold){
+      if(model.parent!==torso)torso.attach(model);
+      model.position.copy(backOffset);model.quaternion.copy(backTilt);
+    }else{
+      if(model.parent!==avatar)avatar.attach(model);
+      if(hold){
+        pose({weight:0,handWeight:1-visual.carry,hands:grip,elbowPoles:[null,[1,-.65,-.38]],thumbGrip:.69});
+        u.actionPoseApplied=true;
+      }
+      avatar.getWorldQuaternion(orientation).invert();
+      handPoint.set(.006,-.086,.048);avatar.worldToLocal(wrist.localToWorld(handPoint));
+      torso.getWorldQuaternion(bodyRotation);
+      backRotation.copy(orientation).multiply(bodyRotation).multiply(backTilt);
+      backPoint.copy(backOffset);avatar.worldToLocal(torso.localToWorld(backPoint));
+      model.position.copy(handPoint).lerp(backPoint,visual.carry);
+      model.quaternion.copy(staffTilt).slerp(backRotation,visual.carry);
+    }
   }
-  model.position.copy(handPoint).lerp(backPoint,visual.carry);
-  model.quaternion.copy(handRotation).slerp(backRotation,visual.carry);
   if(ringA){ringA.rotation.y=time*.82;ringB.rotation.x=-time*.64;}
   effects?.update(time,quality);
 }
@@ -121,7 +162,7 @@ export function fitTempleGearHalos(avatar,time,quality=3){
   u.weaponVisual.haloEffects.update(time,quality);
 }
 
-export function updateTempleGear(avatar,{weaponId,ride,time,clock,quality=3,busy=false,pose,groundPlacement}){
+export function updateTempleGear(avatar,{weaponId,ride,time,clock,quality=3,busy=false,pose,groundPlacement,groundAt}){
   const u=avatar.userData,weapon=templeProduct(weaponId);
   const lift=cloudLift(ride,clock);
   const show=cloudIsMounted(ride)||lift>0;
@@ -164,5 +205,5 @@ export function updateTempleGear(avatar,{weaponId,ride,time,clock,quality=3,busy
     }
     view.effects.update(time,quality);
   }
-  updateWeapon(avatar,weapon?.kind==='weapon'?weapon:null,!busy,quality,time,pose,groundPlacement);
+  updateWeapon(avatar,weapon?.kind==='weapon'?weapon:null,!busy,quality,time,pose,groundPlacement,groundAt);
 }

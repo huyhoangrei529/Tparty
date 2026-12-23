@@ -439,7 +439,8 @@ export function fitTempleRobe(avatar,now=0,vx=0,vz=0){
     motion.drift=T.MathUtils.damp(motion.drift,clamp(Math.hypot(vx,vz)/7,0,1),5.5,dt);
     motion.turn=T.MathUtils.damp(motion.turn,clamp(delta/dt*.20,-1,1),5,dt);
     Object.assign(motion,{at:now,yaw,height,dt,step:u.walkPhase??0});
-    const pad=u.meditationFrame?.entry>=.85?u.meditationFrame.padTop??0:0;
+    const frame=u.meditationFrame??u.templePrayerFrame;
+    const pad=frame?.entry>=.85?frame.padTop??0:0;
     fitDetails(root,point,seated,now,motion,Math.max(.025,pad),rigPoints.sleeves);
   }
 }

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {TEMPLE_BANYANS,TEMPLE_TREE,TEMPLE_PRAYER_BRANCHES,TEMPLE_PRAYER_TWIGS,templeAerialRoots,TEMPLE_GUANYIN,TEMPLE_TOWER,TEMPLE_GUANYIN_LAMPS,TEMPLE_TOWER_LAMPS,TEMPLE_STONE_LAMP_SCALE,TEMPLE_STONE_LAMP_HEIGHT} from './temple-layout.js?v=20261218-07';
+import {TEMPLE_BANYANS,TEMPLE_TREE,TEMPLE_PRAYER_BRANCHES,TEMPLE_PRAYER_TWIGS,templeAerialRoots,TEMPLE_GUANYIN,TEMPLE_TOWER,TEMPLE_GUANYIN_LAMPS,TEMPLE_TOWER_LAMPS,TEMPLE_STONE_LAMP_SCALE,TEMPLE_STONE_LAMP_HEIGHT} from './temple-layout.js?v=20261221-01';
 import {PLAZA_STREET_LAMP_HEIGHT} from './shared.js';
 import {addPlazaLampHead} from './plaza-lamp-head.js';
 
@@ -7,6 +7,16 @@ const pi=Math.PI;
 const mat=(color,roughness=.8)=>new T.MeshStandardMaterial({color,roughness});
 const profile=(points,segments=28)=>new T.LatheGeometry(points.map(p=>new T.Vector2(...p)),segments);
 const oval=new T.SphereGeometry(1,18,12);
+export function templeStoneLampPillarGeometry(){
+  return profile([[0,0],[.44,0],[.46,.055],[.42,.12],[.33,.165],[.25,.22],[.21,.805],[.25,.875],
+    [.30,.92],[.30,TEMPLE_STONE_LAMP_HEIGHT],[0,TEMPLE_STONE_LAMP_HEIGHT]],20);
+}
+export function templeStoneLampVerticalLayout(scale){
+  const baseY=.20,pillarTopY=baseY+TEMPLE_STONE_LAMP_HEIGHT,headBaseOffset=4.72*scale;
+  const headY=pillarTopY-headBaseOffset;
+  return {baseY,pillarTopY,headY,headBottomY:headY+headBaseOffset,
+    glassCenterY:headY+5.09*scale,headTopY:headY+6*scale};
+}
 function tube(points,r,segments=18,sides=7){
   return new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))),segments,r,sides);
 }
@@ -209,12 +219,11 @@ export function buildTempleMonuments(root,{mesh,batch,canvas,noise,cameraObstacl
   }
   const pedestalTop=contactY(pedestal,true),sole=contactY(dress,false);
   statue.position.y+=pedestalTop-sole;
-  const stoneSupport=profile([[0,0],[.44,0],[.46,.055],[.42,.12],[.33,.165],[.25,.22],[.21,.805],[.25,.875],
-    [.30,.92],[.30,TEMPLE_STONE_LAMP_HEIGHT],[0,TEMPLE_STONE_LAMP_HEIGHT]],20);
-  const scale=PLAZA_STREET_LAMP_HEIGHT/6*TEMPLE_STONE_LAMP_SCALE,lampHeight=4.72*scale;
+  const stoneSupport=templeStoneLampPillarGeometry();
+  const scale=PLAZA_STREET_LAMP_HEIGHT/6*TEMPLE_STONE_LAMP_SCALE,lampLayout=templeStoneLampVerticalLayout(scale);
   const iron=new T.MeshStandardMaterial({color:0x252c31,metalness:.52,roughness:.53}),trim=new T.MeshStandardMaterial({color:0x4a5357,metalness:.46,roughness:.48});
   const glass=new T.MeshStandardMaterial({color:0xffefd0,emissive:0xffc36b,emissiveIntensity:0,roughness:.32});
-  const lampSpots=[...TEMPLE_GUANYIN_LAMPS,...TEMPLE_TOWER_LAMPS].map(({x,z})=>({x,y:.20+TEMPLE_STONE_LAMP_HEIGHT-lampHeight*.51,z}));
+  const lampSpots=[...TEMPLE_GUANYIN_LAMPS,...TEMPLE_TOWER_LAMPS].map(({x,z})=>({x,y:lampLayout.glassCenterY,z}));
   const lanternHead=new T.Group();
   addPlazaLampHead(lanternHead,scale,{iron,trim,glass},(knots,material,sides)=>{
     const piece=new T.Mesh(profile(knots.map(([r,y])=>[r*scale,y*scale]),sides),material);
@@ -225,8 +234,8 @@ export function buildTempleMonuments(root,{mesh,batch,canvas,noise,cameraObstacl
     beam.position.copy(a).lerp(b,.5);beam.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.clone().sub(a).normalize());group.add(beam);
   });
   for(const {x,z} of lampSpots){
-    const post=mesh(stoneSupport,granite,x,.20,z);post.castShadow=true;post.receiveShadow=true;cameraObstacles.push(post);
-    const lantern=lanternHead.clone();lantern.position.set(x,.20+TEMPLE_STONE_LAMP_HEIGHT-lampHeight,z);root.add(lantern);
+    const post=mesh(stoneSupport,granite,x,lampLayout.baseY,z);post.castShadow=true;post.receiveShadow=true;cameraObstacles.push(post);
+    const lantern=lanternHead.clone();lantern.position.set(x,lampLayout.headY,z);root.add(lantern);
   }
 
   const bark=mat('#655b4a'),leaf=mat('#ffffff');leaf.side=T.DoubleSide;

@@ -66,7 +66,7 @@ export function createMeditationSession(pad,player,now,prostrationRoute,custom=f
 }
 
 function walk(session,pad,now){
-  const t=clamp((now-session.start)/(session.enterAt-session.start));
+  const t=clamp((now-session.start)/((session.weaponPlaceAt??session.enterAt)-session.start));
   const distance=session.length*meditationEase(t),points=session.points;
   let a=points[0],b=points[0];
   for(let i=1;i<points.length;i++){

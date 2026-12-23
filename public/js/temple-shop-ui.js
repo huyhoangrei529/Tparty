@@ -1,3 +1,4 @@
+import {templePlantGrowthStage,templePlantVisualGrowth} from './temple-rules.js?v=20261222-garden2';
 import {TEMPLE_CATEGORIES,TEMPLE_MERCHANDISE,isTempleGear,templePlantProduct} from './temple-merchandise.js?v=20261217-01';
 import {showTempleShopImage} from './temple-shop-images.js?v=20261218-06';
 
@@ -175,12 +176,18 @@ export function templeShop({node,button,display,send,isOpen,toast,preview,nonce,
     const {count,limit,resetAt}=garden.planting;
     plantTools.replaceChildren(node('strong',`Trồng cây hôm nay: ${count}/${limit}`),
       node('p',count>=limit?'Bạn đã trồng đủ 3 cây trong ngày. Hãy quay lại vào ngày mai.':'Chọn ô để trồng '+item.name.toLocaleLowerCase('vi'),'temple-caption'),plots);
-    garden.plots.forEach((plot,i)=>{
-      const label=plot.state==='reserved'?'Đang trồng':plot.state==='planted'?'Trồng thêm':'Trồng';
-      const control=button(`Ô ${i+1} · ${label}`,()=>mutate(control,{command:'plant',id:gardenId,seedId:item.seedId,plotId:plot.id}));
-      control.disabled=pending||count>=limit||!(item.quantity||item.free)||plot.state==='reserved';plots.append(control);
+    let row,lastRow;
+    garden.plots.forEach(plot=>{
+      if(lastRow!==plot.row||!row){lastRow=plot.row;row=node('div','','temple-garden-row');plots.append(row);}
+      const label=plot.state==='reserved'?'Đang trồng':plot.state==='planted'?'Đã có cây':'Trồng';
+      const number=plot.id.split('-').at(-1);
+      const control=button(number,()=>mutate(control,{command:'plant',id:gardenId,seedId:item.seedId,plotId:plot.id}));
+      control.title=`Ô ${number} · ${label}`;control.setAttribute('aria-label',control.title);control.dataset.state=plot.state;
+      control.disabled=pending||count>=limit||!(item.quantity||item.free)||plot.state!=='available';row.append(control);
     });
-    if(garden.totalPlants)plantTools.append(node('p',`${garden.totalPlants} cây đã lưu trong vườn. Mỗi ô hiển thị cây mới nhất.`,'temple-caption'));
+    const occupied=garden.plots.filter(plot=>plot.state==='planted').length;
+    plantTools.append(node('p',`${occupied}/${garden.plots.length} ô đã có cây · ô xanh đã có cây, ô vàng đang được giữ.`,'temple-caption'));
+    if(garden.overflowCount)plantTools.append(node('p',`${garden.overflowCount} cây cũ được bảo toàn, chờ ô trống hoặc đủ thời gian thu hoạch.`,'temple-caption'));
     const gifts=Object.values(garden.gifts??{});
     if(gifts.length){
       const inventory=node('details','','temple-garden-records');inventory.append(node('summary','Quà từ vườn trong túi'));
@@ -197,7 +204,7 @@ export function templeShop({node,button,display,send,isOpen,toast,preview,nonce,
       clocks.push({time,stage,end,start:plant.plantedAt});
       line.append(node('p',product?.name??'Cây đã trồng','temple-caption'),
         node('small',`${plant.owner??'Cây của bạn'} · Trồng lúc ${gardenDate.format(plant.plantedAt)} · Hết hạn ${gardenDate.format(end)}`,'temple-caption'),
-        stage,time,node('p',product?.fruits?`Quả nhận được · ${product.fruits} · Chờ tự thu`:'Cây cảnh – Không cho quả','temple-caption'));
+        stage,time,...(!plant.displayPlotId?[node('small','Cây được bảo toàn, chờ ô trống.','temple-caption')]:[]),node('p',product?.fruits?`Quả nhận được · ${product.fruits} · Chờ tự thu`:'Cây cảnh – Không cho quả','temple-caption'));
       if(end>garden.serverTime)next=Math.min(next,end);
       details.append(line);
     }
@@ -213,8 +220,8 @@ export function templeShop({node,button,display,send,isOpen,toast,preview,nonce,
     const update=()=>{
       const now=garden.serverTime+performance.now()-syncedAt;
       for(const {time,stage,end,start} of clocks){
-        const growth=(now-start)/(end-start);
-        stage.textContent=growth<.12?'Mới trồng':growth<.45?'Đang nảy mầm':growth<.85?'Đang phát triển':'Sắp hết thời gian trong vườn';
+        const growth=templePlantVisualGrowth({plantedAt:start,growthMs:end-start},now);
+        stage.textContent=['Mới trồng','Cây non','Đang phát triển','Cây trưởng thành'][templePlantGrowthStage(growth)];
         time.textContent=`Thời gian còn lại · ${countdown(Math.max(0,end-now))}`;
       }
     };

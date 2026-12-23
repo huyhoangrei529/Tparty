@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {makeTempleProduct} from './temple-merch-models.js?v=20261218-06';
+import {makeTempleProduct} from './temple-merch-models.js?v=20261221-01';
 import {gearEffects} from './temple-gear-models.js?v=20261218-06';
 
 // Used by the asset builder. The Shop keeps using the live avatar preview

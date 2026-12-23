@@ -1,19 +1,21 @@
+import {buildTempleLotusView} from './temple-lotus-view.js';
+import {buildTempleBoardTables} from './temple-board-tables.js';
 import * as T from 'three';
-import {buildTempleArchitecture,templeBatch,setTempleInstance,templeCanvas,templeNoise,templeMesh} from './temple-architecture.js?v=20261218-07';
+import {buildTempleArchitecture,templeBatch,setTempleInstance,templeCanvas,templeNoise,templeMesh} from './temple-architecture.js?v=20261223-lamp-height';
 import {TEMPLE_ALTAR_OFFERINGS,TEMPLE_BELL,TEMPLE_BANYAN,TEMPLE_POND,TEMPLE_TREE,TEMPLE_INCENSE,TEMPLE_STATIONS,TEMPLE_GATE_COLUMNS,TEMPLE_GATE_X,
-  TEMPLE_HALL,TEMPLE_GARDEN_TREES,templeIncenseSite,templeOfferingBlocked,templeIncenseReserved} from './temple-layout.js?v=20261218-07';
-import {buildTemplePilgrims} from './temple-pilgrims.js?v=20261218-07';
-import {sampleTempleAction,templeBellAngle,templeKneelingPrayer} from './temple-activities.js?v=20261218-07';
-import {buildTempleActivityView,templeEquipmentPose} from './temple-activity-view.js?v=20261218-07';
-import {sampleTemplePerformance} from './temple-performance.js?v=20261218-07';
-import {TEMPLE_BELL_IMPACT} from './temple-rules.js?v=20261216-01';
+  TEMPLE_HALL,TEMPLE_GARDEN_TREES,templeIncenseSite,templeOfferingBlocked,templeIncenseReserved} from './temple-layout.js?v=20261222-garden2';
+import {buildTemplePilgrims} from './temple-pilgrims.js?v=20261222-npc-robe';
+import {sampleTempleAction,templeBellAngle,templeKneelingPrayer} from './temple-activities.js?v=20261220-02';
+import {buildTempleActivityView,templeEquipmentPose} from './temple-activity-view.js?v=20261222-garden2';
+import {sampleTemplePerformance} from './temple-performance.js?v=20261220-02';
+import {TEMPLE_BELL_IMPACT} from './temple-rules.js?v=20261221-01';
 import {sampleTempleAtmosphere} from './temple-atmosphere.js?v=20261213-01';
 import {buildTempleSky} from './temple-sky.js?v=20261213-01';
-import {makeFloatingLantern,makeTempleProduct} from './temple-merch-models.js?v=20261218-06';
+import {makeFloatingLantern,makeTempleProduct} from './temple-merch-models.js?v=20261221-01';
 import {templeProduct} from './temple-merchandise.js?v=20261216-08';
 import {sampleAltarOffering} from './temple-altar-offering.js?v=20261215-02';
 import {sampleFloatingTempleLantern,sampleTempleLanternPlacement} from './temple-lantern.js?v=20261218-07';
-import {buildTempleCushionSparks,occupiedPremiumCushion} from './temple-cushion-sparks.js?v=20261218-07';
+import {buildTempleCushionSparks,occupiedPremiumCushion} from './temple-cushion-sparks.js?v=20261220-02';
 
 const palettes=[
   [-15,'#14243e','#040b25','#18243e','#111a2d','#c5d5f0','#182239'],
@@ -72,6 +74,8 @@ export function buildTempleScene(world,roundedBoxGeometry){
   world.scene.background=new T.Color();world.scene.fog=new T.Fog('#aac5ce',89,173);
   const sky=buildTempleSky(root,{mobile});
   const architecture=buildTempleArchitecture(root,world);
+  const boardTables=buildTempleBoardTables(root,architecture.materials.stone);
+  const collectibleLotuses=buildTempleLotusView(root);
   const altarProps=new Map(),propPools=new Map(),visibleProps=new Set(),replacedCandles=new Set();
   const offeringModels=Object.fromEntries(['temple_beeswax','temple_patriarch_flowers'].map(id=>{
     const model=makeTempleProduct(templeProduct(id));model.visible=false;root.add(model);return [id,model];
@@ -255,8 +259,9 @@ export function buildTempleScene(world,roundedBoxGeometry){
       const motion=sampleAltarOffering(action,sampleTempleAction(action,now),now);
       apply(avatar,motion.pose,1);avatar.userData.actionPoseApplied=true;return;
     }
-    if(action.kind==='prayer'&&action.padId&&now>=action.arriveAt){
-      kneel(avatar,templeKneelingPrayer(action,now));return;
+    if(action.kind==='prayer'&&action.padId&&now>=action.performAt){
+      const frame=templeKneelingPrayer(action,now);
+      avatar.userData.templePrayerFrame=frame; kneel(avatar,frame);return;
     }
     const next=sampleTemplePerformance(action,avatar,now);
     avatar.userData.templePerformance=next?{token:action.token,at:now,value:next}:null;
@@ -279,6 +284,7 @@ export function buildTempleScene(world,roundedBoxGeometry){
     avatar.userData.actionPoseApplied=true;
   }
   function update(now,camera){
+    collectibleLotuses.update(now);
     const action=[...actions.values()].find(a=>a.id==='bell');
     if(action){const age=now-action.performAt,hit=TEMPLE_BELL_IMPACT,after=age-hit;
       const contacted=after>=0&&!(action.returnAt<action.performAt+hit);
@@ -294,10 +300,11 @@ export function buildTempleScene(world,roundedBoxGeometry){
     architecture.koi.update(seconds,camera,light,lightweight,caught);
     renderLanterns(now);updatePondNames(now);
     architecture.animateAltar(now,camera,renderAltarOfferings(now));
-    const seated=[];
-    for(const [pad,owner] of Object.entries(world.meditationOccupancy??{})){
+    const seated=[],occupied={...world.meditationOccupancy};
+    for(const activity of actions.values())if(activity.padId)occupied[activity.padId]=activity.playerId;
+    for(const [pad,owner] of Object.entries(occupied)){
       const avatar=owner===world.local?.userData.id?world.local:world.remote.get(owner);
-      const source=occupiedPremiumCushion(pad,owner,avatar,now);
+      const source=occupiedPremiumCushion(pad,owner,avatar,now,actions.get(owner));
       if(source)seated.push(source);
     }
     cushionSparks.update(seated,now,camera,world.renderer.domElement.height,level);
@@ -332,14 +339,14 @@ export function buildTempleScene(world,roundedBoxGeometry){
     for(let i=0;i<air.count;i++)air.setXYZ(i,(i%2?TEMPLE_POND.x:TEMPLE_TREE.x)+Math.sin(i*15+seconds*.41)*(i%7+.5),.31+templeNoise(i)*2.7+Math.sin(i+seconds)*.24,(i%2?TEMPLE_POND.z:TEMPLE_TREE.z)+Math.cos(i*12+seconds*.19)*(i%8+.5));
     smokePosition.needsUpdate=true;air.needsUpdate=true;fireflies.visible=light>.20&&level>0;fireflies.material.opacity=.23+.49*light;
   }
-  return {root,mokugyo:architecture.mokugyo,sync,actor,pose,update,syncNpcs:visitors.sync,npcBlocked:visitors.blocked,highlightRibbon:interactions.highlightRibbon,
+  return {root,boardTables,collectibleLotuses,mokugyo:architecture.mokugyo,sync,actor,pose,update,syncNpcs:visitors.sync,npcBlocked:visitors.blocked,highlightRibbon:interactions.highlightRibbon,
     offeringBlocked:(x,z,r,now,from)=>templeIncenseReserved(x,z,r,reservations.incense,world.local?.userData.id,from)||
       templeOfferingBlocked(state.offerings,x,z,r,from,now),dispose(){
     if(!lanternCapacity){
       lanternModel.children.forEach(part=>{part.geometry.dispose();part.material.dispose();});
       glowGeometry.dispose();glowMaterial.dispose();
     }
-    cushionSparks.dispose();visitors.dispose();architecture.disposeCushionStyles();architecture.dispose();sky.dispose();
+    collectibleLotuses.dispose();boardTables.dispose();cushionSparks.dispose();interactions.disposePlants();visitors.dispose();architecture.disposeCushionStyles();architecture.dispose();sky.dispose();
   },
     get standingPads(){return state.standingPads??{};},get stations(){return reservations;},get sweeps(){return state.sweeps??{};},get cooldowns(){return state.cooldowns??{};},get actions(){return actions;}};
 }

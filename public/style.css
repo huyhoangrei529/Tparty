@@ -1026,7 +1026,7 @@ body:not(.touch-input) #plazaTouchCamera { display: none; }
   #toggleCinemaSpotlights,#pickCinemaSpotlight,#resetCinemaSpotlight,[data-meditation-wheelchair]):disabled {
   opacity: .40; pointer-events: none;
 }
-.touch-input #prostrationPrompt { display: none; }
+.touch-input #prostrationPrompt, .touch-input #templeCloudPatriarchPrompt { display: none; }
 
 .function-rail-buttons { display: grid; gap: 3px; max-height: calc(100dvh - 106px); overflow: auto; scrollbar-width: none; }
 .function-rail-buttons::-webkit-scrollbar { display: none; }
@@ -1370,7 +1370,7 @@ body:not(.touch-input) #plazaTouchCamera { display: none; }
 .has-zone .temple-task-zone { display: block; }
 #templeTaskNeedle { position: absolute; inset: 0 auto 0 0; width: var(--progress, 0%); background: #f3c582; }
 .has-zone #templeTaskNeedle { background: #f3c58266; border-right: 2px solid #fff2ca; }
-#templeModal[data-view="wish"] .temple-panel { width: min(320px,calc(100vw - 24px)); }
+#templeModal:is([data-view="wish"],[data-view="lantern-wish"]) .temple-panel { width: min(320px,calc(100vw - 24px)); }
 .temple-panel {
   width: min(525px,calc(100vw - 24px)); max-height: min(680px,90dvh); overflow-y: auto; overscroll-behavior: contain;
   padding: clamp(14px,4vw,25px); margin: auto; border: 1px solid #a8845077; border-radius: 17px;
@@ -1383,13 +1383,14 @@ body:not(.touch-input) #plazaTouchCamera { display: none; }
 .temple-panel-top h2 { margin: 0; color: #ffe2a4; font-size: var(--toolbar-panel-title-size); }
 .temple-panel-top button { position: relative; width: 34px; min-width: 34px; height: 34px; min-height: 34px; padding: 0; font-size: 1.15rem; flex-shrink: 0; }
 .temple-flow { display: grid; justify-items: start; gap: 11px; width: 100%; }
+#templeModal[data-view="mailbox"] .temple-flow { grid-template-columns: minmax(0,1fr); justify-items: stretch; }
 .temple-flow p { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
 .temple-flow :is(textarea,input:not([type=checkbox])) {
   width: 100%; font: inherit; color: #faecd9; padding: 10px 11px; background: rgb(var(--temple-ui-rgb));
   border: 1px solid #a8845090; border-radius: 7px;
 }
 .temple-flow textarea { resize: vertical; }
-#templeModal[data-view="wish"] .temple-flow label { width: 100%; min-width: 0; display: grid; gap: 8px; }
+#templeModal:is([data-view="wish"],[data-view="lantern-wish"]) .temple-flow label { width: 100%; min-width: 0; display: grid; gap: 8px; }
 .temple-button {
   min-height: 38px; max-width: 100%; padding: 7px 13px; border-radius: 8px; font: inherit; font-size: var(--toolbar-panel-button-size);
   background: rgb(var(--temple-ui-rgb)); color: #fbd59a; border: 1px solid var(--temple-line); cursor: pointer;
@@ -1398,7 +1399,8 @@ body:not(.touch-input) #plazaTouchCamera { display: none; }
 .temple-button:disabled { opacity: .47; cursor: default; }
 .temple-button:focus-visible { outline: 2px solid #ffeaba; outline-offset: 3px; }
 .temple-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
-#templeModal[data-view="wish"] .temple-buttons { width: 100%; justify-content: center; }
+#templeModal:is([data-view="wish"],[data-view="lantern-wish"]) .temple-buttons { width: 100%; justify-content: center; }
+#templeModal[data-view="mailbox"] .temple-buttons { width: 100%; justify-content: space-between; margin-bottom: 8px; }
 .temple-seed-balance { color: #ffe0a1; font-weight: 700; }
 .temple-seed-cards, .temple-garden-plots { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; width: 100%; }
 .temple-seed-card {
@@ -1436,9 +1438,10 @@ body:not(.touch-input) #plazaTouchCamera { display: none; }
 #templeToolbar {
   position: fixed; z-index: 17; left: calc(4px + env(safe-area-inset-left));
   bottom: calc(4px + env(safe-area-inset-bottom)); display: grid;
-  grid-template-columns: repeat(11,50px); gap: 2px;
+  grid-template-columns: repeat(auto-fill,50px); gap: 2px;
+  width: calc(100% - 8px - env(safe-area-inset-left) - env(safe-area-inset-right));
   max-width: calc(100% - 8px - env(safe-area-inset-left) - env(safe-area-inset-right));
-  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+  overflow: visible;
   scrollbar-width: thin; scrollbar-color: #a58452 transparent; touch-action: pan-x;
 }
 #templeToolbar button {
@@ -1488,14 +1491,53 @@ body:has(#app.temple-mode) :is(#templeModal,#missionModal,#bugReportModal) {
 body:has(#app.temple-mode) :is(#templeModal,#missionModal,#bugReportModal) :is(.modal-card,.temple-panel) { pointer-events: auto; }
 body:has(#app.temple-mode) :is(#templeModal,#missionModal,#bugReportModal) :is(.modal-card,.temple-panel) { max-height: calc(100dvh - 86px - env(safe-area-inset-bottom)); }
 body:has(#app.temple-mode) :is(.topbar,#actionMenu,#chatBox,.chat-box .chat-head,.chat-box .chat-mode-tabs,.chat-box form,#chatForm input,
-  #cameraHelpPanel,#missionModal .modal-card,#bugReportModal .modal-card) {
+  #cameraHelpPanel,#missionModal .modal-card,#bugReportModal .modal-card,#adminModal .admin-card-shell) {
   background: rgb(var(--temple-ui-rgb) / var(--toolbar-panel-background-alpha)); border-color: var(--temple-line);
 }
 body:has(#app.temple-mode) #missionModal .mission-tabs { border-color: var(--temple-line); background: rgb(var(--temple-ui-rgb) / .45); --mission-active-bg: color-mix(in srgb, rgb(var(--temple-ui-rgb)) 90%, white 10%); --mission-icon-color: var(--temple-ink);}
 body:has(#app.temple-mode) :is(#actionMenu button,#chatForm button,#chatBox #closeChat,#cameraHelpPanel .close,.temple-panel-top button,
-  #missionModal button:not(.mission-tabs button),#bugReportModal button:not(.primary),#bugReportModal :is(input,textarea)) { background-color: rgb(var(--temple-ui-rgb)); border-color: var(--temple-line); --mission-icon-color: var(--temple-ink); }
+  #missionModal button:not(.mission-tabs button),#bugReportModal button:not(.primary),#bugReportModal :is(input,textarea),
+  #adminModal button:not(.primary),#adminModal :is(input:not([type="checkbox"]),select,textarea)) { background-color: rgb(var(--temple-ui-rgb)); border-color: var(--temple-line); --mission-icon-color: var(--temple-ink); }
 body:has(#app.temple-mode) #missionModal :is(.mission-level-card,.mission-row) { background-color: rgb(var(--temple-ui-rgb) / .533); border-color: var(--temple-line) !important; --mission-mark-bg: color-mix(in srgb, rgb(var(--temple-ui-rgb)) 85%, white 15%); --mission-mark-color: var(--temple-ink); --mission-badge-border: var(--temple-line); }
 body:has(#app.temple-mode) #missionModal .panel-close-icon { background-color: rgb(var(--temple-ui-rgb) / .85); }
+
+body:has(#app.temple-mode) #adminModal .admin-card-shell {
+  color: #f8e6c8;
+  --button-hover-border: #f1c981;
+  --button-hover-bg: #45392b;
+}
+
+body:has(#app.temple-mode) #adminModal .eyebrow {
+  color: #f1c981;
+}
+
+body:has(#app.temple-mode) #adminModal :is(.admin-header,.admin-subtabs) {
+  border-color: #b9955d65;
+}
+
+body:has(#app.temple-mode) #adminModal .admin-card {
+  background: rgb(36 32 27 / .533);
+  border-color: #b9955d65;
+}
+
+body:has(#app.temple-mode) #adminModal :is(button:not(.primary),input:not([type="checkbox"]),select,textarea) {
+  color: #f8e6c8;
+}
+
+body:has(#app.temple-mode) #adminModal .admin-tabs button.active {
+  background: rgb(85 65 35 / .65);
+  border-color: #f1c981;
+  color: #fbd59a;
+}
+
+body:has(#app.temple-mode) #adminModal button:not(.primary):not(:disabled):hover {
+  background: #45392b;
+  border-color: #f1c981;
+}
+
+body:has(#app.temple-mode) #adminModal :is(.admin-card > small,.admin-data dt,.admin-evidence time,label) {
+  color: #b0c19a;
+}
 #app.temple-mode :is(.nav-btn,#nameInput) { background-color: rgb(var(--temple-ui-rgb) / .85); border-color: var(--temple-line); }
 #app.temple-mode .seat-interaction-prompt {
   background: rgb(var(--temple-ui-rgb) / .80); color: var(--temple-ink); border-color: var(--temple-line);
@@ -1540,7 +1582,11 @@ body:has(#app.temple-mode) #actionMenu { left: calc(7px + env(safe-area-inset-le
   background: rgb(var(--temple-ui-rgb) / .91); color: var(--temple-accent); }
 .temple-plant-tools { display: grid; gap: 6px; }
 .temple-plant-tools:empty { display: none; }
-.temple-shop .temple-garden-plots { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 4px; }
+.temple-shop .temple-garden-plots { display:flex; flex-direction:column; gap:4px; }
+.temple-garden-row { display:flex; justify-content:center; gap:4px; }
+.temple-shop .temple-garden-row button { width:clamp(23px,4.9vw,36px); min-width:0; min-height:32px; font-size:12px; }
+.temple-garden-row button[data-state="planted"] { background:#34452b; color:#e2dfbd; opacity:.85; }
+.temple-garden-row button[data-state="reserved"] { background:#78613b; color:#f5e2b4; opacity:.85; }
 .temple-shop .temple-garden-plots button { padding-inline: 3px; }
 .temple-shop-avatar { position: relative; width: 100%; height: clamp(196px, 36dvh, 330px); border-radius: 8px; overflow: hidden; }
 .temple-shop-avatar canvas { width: 100%; height: 100%; touch-action: none; cursor: grab; }
@@ -1565,11 +1611,42 @@ body:has(#app.temple-mode) #actionMenu { left: calc(7px + env(safe-area-inset-le
   #templeToolbar button { min-height: 44px; }
   body:has(#app.temple-mode) #actionMenu,#app.temple-mode #cameraHelpPanel { bottom: calc(56px + env(safe-area-inset-bottom)); }
   #app.temple-mode #cameraHelpPanel { width: min(420px,calc(100vw - 24px)); }
-  #app.temple-mode:not(.temple-toolbar-hidden) .touch-left { bottom: calc(56px + env(safe-area-inset-bottom)); }
-  .temple-shop .temple-garden-plots { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
-@media (any-pointer: coarse) and (min-width: 621px) {
-  #app.temple-mode:not(.temple-toolbar-hidden) .touch-left { bottom: calc(54px + env(safe-area-inset-bottom)); }
+
+/* The temple's touch controls use the visible toolbar and viewport rather
+   than assuming the toolbar is always one row high. */
+#app.temple-mode .temple-touch-controls {
+  --touch-size: 44px;
+  --touch-gap: 8px;
+  --touch-stick-size: clamp(78px,min(24vw,27dvh),108px);
+  z-index: 18;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+#app.temple-mode .temple-touch-controls .touch-left {
+  top: var(--temple-touch-left-y,auto); left: var(--temple-touch-left-x,calc(env(safe-area-inset-left) + 8px));
+  bottom: auto; width: max-content;
+}
+#app.temple-mode .temple-touch-controls .touch-movement { align-items: center; gap: 8px; }
+#app.temple-mode .temple-touch-controls .touch-stick { margin-top: 0; }
+#app.temple-mode .temple-touch-controls .touch-right {
+  position: absolute; top: var(--temple-touch-right-y,auto); left: var(--temple-touch-right-x,auto);
+  width: max-content; max-width: calc(50vw - 12px);
+  display: grid; justify-items: end; gap: 8px;
+}
+#app.temple-mode .temple-touch-controls .touch-right :is(.touch-context,.touch-equipment) {
+  display: flex; flex-wrap: wrap; justify-content: end; gap: 8px;
+}
+#app.temple-mode .temple-touch-controls .touch-right .touch-button[data-context-label] {
+  width: auto; min-width: var(--touch-size); padding: 5px 8px; border-radius: 10px; font-size: 11px;
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  #app.temple-mode .temple-touch-controls { --touch-size: 40px; --touch-gap: 6px; --touch-stick-size: 72px; }
+  #app.temple-mode .temple-touch-controls .touch-left { left: calc(env(safe-area-inset-left) + 8px); }
+  #app.temple-mode .temple-touch-controls .touch-right { max-width: calc(50vw - 148px - env(safe-area-inset-right)); }
+  .touch-input .temple-fishing {
+    width: min(340px,calc(100vw - 272px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  }
+  .touch-input #templeFishRound { width: 100%; }
 }
 
 
@@ -1596,6 +1673,8 @@ body:has(#templeFishStart:not([hidden])) #toast {
 #templeFishRound { width: min(410px,calc(100vw - 32px)); padding: 10px 14px; background: #241c17f5; border: 1px solid #a88450b0; border-radius: 16px; }
 #templeFishStatus { margin: 0 0 7px; }
 .temple-fish-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.temple-fishing > * { min-width: 0; max-width: 100%; }
+.temple-fish-actions { width: 100%; box-sizing: border-box; }
 #templeFishHold, #templeFishFight { touch-action: none; user-select: none; }
 .temple-fish-track { position: relative; height: 15px; margin: 0 0 3px; border-radius: 99px; background: #121a20; border: 1px solid #87704f; }
 .temple-fish-track i { position: absolute; inset: 1px auto 1px var(--fish-center,50%); width: var(--fish-width,25%); transform: translateX(-50%); background: #edc365; border-radius: inherit; }
@@ -1712,12 +1791,83 @@ body:has(#app.temple-mode) #templeModal:is([data-view="account"],[data-view="sha
 #templeMailboxBtn { position:relative; }
 #templeMailBadge:not([hidden]) { position:absolute;right:-5px;top:-5px;background:#b83a2b;color:white;border-radius:12px;padding:1px 5px;font-size:10px; }
 #templeSummonCloud { min-height:30px;padding:5px 12px;font-size:11px; }
-#templeModal[data-view="mailbox"] .temple-panel { width:min(390px,calc(100vw - 24px));background:#f6f0df;color:#4e3b24;border-color:#dbca9f; }
-#templeModal[data-view="mailbox"] .temple-panel-top h2 { color:#4e3b24; }
-.temple-mailbox { display:grid;width:100%;gap:8px; }
-.temple-mail-card { display:grid;text-align:left;gap:4px;padding:12px 14px;border:1px solid #e2cfa4;border-radius:13px;background:#fff9ed;color:#49351c;font-weight:600; }
-.temple-mail-card.unread { border-color:#c99d52;background:#fff2d4; }
-.temple-mail-card small { color:#8a704f;font-weight:400; }
+#templeModal[data-view="mailbox"] .temple-panel { width:min(360px,calc(100vw - 24px));padding-inline:12px;background:rgb(36 32 27 / .70);color:#e5ecd8;border-color:#b9955d65; }
+#templeModal[data-view="mailbox"] .temple-panel-top h2 { color:#e5ecd8; }
+.temple-mailbox { display:grid;width:100%;grid-template-columns:minmax(0,1fr);gap:0;justify-items:stretch; }
+.temple-mail-card { display:grid;width:100%;max-width:none;min-width:0;justify-self:stretch;text-align:left;gap:4px;margin-bottom:6px;padding:12px 14px;border:1px solid #81746465;border-radius:13px;background:rgb(30 28 25 / .50);color:#b9b9ae;font-weight:600; }
+.temple-mail-card.unread { border-color:#b9955d90;background:rgb(85 65 35 / .65);color:#f5e5c5; }
+.temple-mail-card:hover,.temple-mail-card.unread:hover { background:rgb(15 12 9 / .75); border-color:#b9955d65; transform:none;}
+.temple-mail-card small { color:#b0c19a;font-weight:400; }
 
 .temple-mail-item { display:flex;align-items:center;gap:10px; }
 .temple-mail-item img { width:48px;height:48px;object-fit:contain;border-radius:8px;background:#e9dcc2; }
+/* Vườn cờ — lightweight 2D boards */
+.board-game-panel { position:fixed;z-index:120;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,540px);max-height:96dvh;overflow:auto;background:#f7f0df;color:#493523;border:1px solid #d8c5a2;border-radius:18px;padding:14px;box-shadow:0 10px 40px #14201070;font:inherit;font-size:14px;font-weight:500;line-height:1.45;touch-action:pan-y; }
+.board-game-panel:has(.board-options):not(.board-game-list) {width:min(94vw,420px);padding:10px;border-radius:14px;font-size:12px;line-height:1.4}
+.board-game-panel[hidden],.board-game-panel [hidden] {display:none!important}
+.board-game-panel header {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.board-game-panel h2 {font-size:18px;font-weight:750;margin:0}
+.board-game-panel button,.board-game-panel select,.board-game-panel input {font:inherit;color:#604727;background:#ede3cc;border:1px solid #d7c7aa;border-radius:20px;min-height:36px;padding:8px 12px;cursor:pointer}
+.board-game-panel button:disabled {opacity:.45;cursor:default}
+.board-game-panel .board-close {border-radius:50%;width:36px;padding:0;display:flex;align-items:center;justify-content:center}
+.board-game-panel .board-primary {background:linear-gradient(#f2d990,#d3a345);font-weight:700;color:#493523}
+.board-game-panel fieldset {border:1px solid #ead6ad;border-radius:12px;margin:10px 0;padding:10px}
+.board-game-panel legend {font-weight:700;padding:0 6px}
+.board-options {display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;margin:6px 0}
+.board-options>* {flex:1 1 auto}
+.board-game-panel:has(.board-options):not(.board-game-list) h2 {font-size:15px}
+.board-game-panel:has(.board-options):not(.board-game-list) :is(button,select,input),.board-game-panel .board-auto-setup :is(button,select,input) {min-height:28px;padding:5px 9px;font-size:12px}
+.board-game-panel:has(.board-options):not(.board-game-list) .board-close {width:28px;height:28px;padding:0}
+.board-game-panel:has(.board-options):not(.board-game-list) fieldset,.board-auto-setup fieldset {margin:6px 0;padding:7px;border-radius:9px}
+.board-game-panel:has(.board-options):not(.board-game-list) legend,.board-auto-setup legend {font-size:12px;padding:0 5px}
+.board-game-panel:has(.board-options):not(.board-game-list) .board-options,.board-auto-setup .board-options {gap:6px;margin:3px 0}
+.board-game-panel .selected {background:#fff3d6;border:1px solid #d5a142;box-shadow:inset 0 0 0 1px #f1d59a}
+.board-table-row {display:flex;align-items:center;gap:8px;padding:7px 8px;border-bottom:1px solid #e7d8bc;background:#fcf8ee}
+.board-table-row span {flex:1}
+.board-duration {display:block;text-align:right;color:#946c2c;font-weight:700}
+.board-playfield {display:flex;justify-content:center;max-width:100%;margin:4px auto;touch-action:manipulation}
+.board-svg {display:block;width:100%;max-height:64dvh;background:#ebd39f;border-radius:9px;box-shadow:0 2px 7px #563d2535;touch-action:manipulation;user-select:none}
+.board-player {border:1px solid #e6d1a9;border-radius:12px;padding:8px;display:flex;justify-content:space-between;gap:8px;background:#fdf9ef;font-weight:700}
+.board-status {text-align:center;margin:6px 0;font-weight:700}
+@media (max-width:600px){.board-game-panel{padding:10px;max-height:94dvh}.board-game-panel h2{font-size:16px}.board-svg{max-height:58dvh}.board-game-panel button{min-height:40px}}
+
+@font-face{font-family:TempleXiangqi;src:url("/assets/board-games/xiangqi-characters.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap;}
+
+
+.board-game-panel .board-playfield{position:relative;flex-direction:column}.board-promotion{position:absolute;left:4px;right:4px;bottom:4px;background:#f7f0df;border:1px solid #d8c5a2;padding:8px;border-radius:10px}.board-game-panel ol{padding-left:24px;margin:6px 0}.board-game-panel li{padding:4px 0}
+
+/* Temple board-game selection panel */
+.board-game-panel.board-game-list{width:min(94vw,722px);height:min(92dvh,720px);max-height:92dvh;display:flex;flex-direction:column;padding:18px 20px;overflow:hidden;background:#f7f0df;color:#493523;font-size:13px;box-sizing:border-box}
+.board-game-list header{flex:none;margin-bottom:14px}
+.board-game-list h2,.board-game-list h3,.board-game-list h4{color:#493523;line-height:1.25;margin:0}
+.board-game-list h2{font-size:20px}.board-game-list h3{font-size:14px;font-weight:750}.board-game-list h4{font-size:12px;color:#85612c}
+.board-game-list .board-close{background:linear-gradient(#f2d990,#d3a345);color:#493523;min-height:32px;width:32px;display:flex;align-items:center;justify-content:center;padding:0}
+.board-list-layout{display:grid;grid-template-columns:124px minmax(0,1fr);min-height:0;flex:1;gap:15px}
+.board-list-sidebar{border-right:1px solid #e3d5b8;padding-right:12px}
+.board-list-category{display:flex;align-items:center;gap:8px;padding:9px;background:transparent;color:#493523;border-radius:9px;font-size:12px;line-height:1.3}
+.board-list-category.selected:not(:only-child){background:#493523;color:#ffe4a4}
+.board-list-category small{display:block;font-size:10px;font-weight:400}.board-list-icon{font-size:21px;flex:none}
+.board-list-content{min-width:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#c8af78 transparent;padding-right:8px;overscroll-behavior:contain}
+.board-list-intro{display:flex;align-items:center;gap:13px;background:linear-gradient(125deg,#fbf5e5,#f2e5c6);border:1px solid #e6ce9a;border-radius:12px;padding:14px 12px;margin-bottom:9px}
+.board-list-intro .board-list-icon{display:grid;place-items:center;width:40px;height:43px;background:linear-gradient(#f3d98c,#d2a044);border-radius:10px;color:#634617}
+.board-list-intro h3{font-size:18px}.board-list-intro p{margin:4px 0;color:#806849;font-size:12px}.board-list-intro small{display:inline-block;background:#ebdfc4;border-radius:10px;padding:2px 8px;color:#85612c;font-size:10px;font-weight:700}
+.board-list-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:9px}.board-list-actions button{min-height:37px;padding:5px 8px;font-size:12px}
+.board-list-tables{border:1px solid #e7d3aa;border-radius:12px;overflow:hidden;margin-bottom:12px}.board-list-tables .board-table-row{min-height:32px;box-sizing:border-box;padding:4px 8px;gap:10px;font-size:12px}.board-list-tables .board-table-row:last-child{border:0}.board-list-tables span{color:#806849;min-width:0;overflow-wrap:anywhere}.board-list-tables button{min-height:23px;padding:2px 10px;font-size:10px;flex:none}
+.board-list-section{background:#fcf8ee;border:1px solid #e7d7b5;border-radius:12px;padding:12px;margin-bottom:12px}.board-list-section-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:11px}
+.board-list-section.board-auto-setup{padding:8px;margin-bottom:8px;border-radius:10px;font-size:12px}
+.board-auto-setup form > button + button{margin-left:6px}
+.board-list-tabs{display:flex;flex-wrap:wrap;gap:3px;padding:3px;background:#ebe2cd;border-radius:9px}.board-list-tabs button{font-size:10px;min-height:24px;padding:3px 8px;border:0;background:transparent;border-radius:6px;white-space:nowrap;font-weight:650}.board-list-tabs button.selected{background:#493523;color:#ffe4a4;box-shadow:0 2px 5px #49352330;border:0}
+.board-game-list button:hover{filter:brightness(.96)}.board-game-list button:active{filter:brightness(.9)}
+.board-game-list .board-list-steps{list-style:none;margin:0;padding:0;display:grid;gap:8px}.board-game-list .board-list-steps li{display:grid;grid-template-columns:21px minmax(0,1fr);gap:8px;padding:0}.board-list-steps li>span{width:20px;height:20px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(#f5dd94,#e3b951);font-size:11px;font-weight:700;color:#654719}
+.board-list-device,.board-list-rule{border-top:1px dashed #d7bf8f;margin-top:12px;padding-top:11px}.board-list-keyrow{display:grid;grid-template-columns:minmax(100px,29%) minmax(0,1fr);gap:8px;align-items:start;margin-top:8px;font-size:12px}.board-list-keyrow kbd{justify-self:start;font:inherit;font-size:10px;font-weight:650;background:#fff;border:1px solid #dec79b;border-radius:5px;padding:3px 6px;color:#493523}
+.board-game-list .board-list-bullets{list-style:none;margin:0;padding:0;display:grid;gap:7px}.board-game-list .board-list-bullets li{position:relative;padding:0 0 0 16px;font-size:12px;line-height:1.5}.board-list-bullets li::before{content:'◆';position:absolute;left:0;top:2px;font-size:9px;color:#c69b44}.board-list-bullets strong{color:#966719}.board-list-rule h4{margin-bottom:8px}
+@media(max-width:600px){.board-game-panel.board-game-list{width:94vw;height:min(86dvh,720px);max-height:86dvh;padding:12px;top:47%;font-size:13px}.board-list-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px}.board-list-sidebar{border:0;padding:0}.board-list-category{width:max-content;padding:6px 12px}.board-list-category small{display:inline;margin-left:7px}.board-list-content{padding-right:4px}.board-list-section{padding:10px}.board-list-tabs button{padding:5px 8px;min-height:30px}.board-list-tables button{min-height:30px}.board-list-keyrow{grid-template-columns:minmax(90px,34%) minmax(0,1fr)}}
+.board-list-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:3px}.board-list-tabs button svg{flex:none;vertical-align:middle}.board-list-tabs button:hover{background:#e4d6b8}.board-list-tabs button.selected:hover{background:#493523}
+/* Leave the temple's bottom interaction dock available when browsing games. */
+body:has(#app.temple-mode) .board-game-panel.board-game-list{top:calc(50% - 23px);max-height:calc(100dvh - 100px)}
+@media(any-pointer:coarse){body:has(#app.temple-mode) .board-game-panel.board-game-list{top:12px;transform:translateX(-50%);height:min(720px,calc(100dvh - 230px));max-height:calc(100dvh - 230px)}}
+@media(any-pointer:coarse) and (max-height:480px){body:has(#app.temple-mode) .board-game-panel.board-game-list{height:calc(100dvh - 116px);max-height:calc(100dvh - 116px);width:min(58vw,722px)}}
+
+.private-mission-card{margin:12px 0;padding:12px;border:1px solid #a6b77945;border-radius:12px;background:#17272780;color:inherit}.private-mission-card p{font-size:11px;line-height:1.6;margin:7px 0;color:inherit}.private-mission-card button{width:100%;font-size:12px;background:#15272d;border:1px solid #849a654f;color:#dcebc3;padding:10px}
+.private-cinema-dialog{width:min(460px,94vw);max-height:92dvh;overflow:auto;padding:26px;background:#101e2af5;color:#e6efdd;border:1px solid #365568;border-radius:19px;box-shadow:0 18px 65px #0009;font:inherit;font-size:11px;z-index:300}.private-cinema-dialog::backdrop{background:#060d15a0}.private-cinema-dialog header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.private-cinema-dialog h2{margin:0;font-size:18px;color:#eef4e7}.private-cinema-dialog label{display:block;color:#b6c6a2;font-size:10px;margin:8px 0}.private-cinema-dialog input,.private-cinema-dialog select{display:block;width:100%;min-height:26px;border-radius:6px;padding:4px 8px;background:#142218;color:#eef4e7;border:1px solid #495940;margin-top:4px;font:inherit;font-size:8px}.private-cinema-dialog [hidden]{display:none!important}.private-room-price{background:#18292288;border:1px solid #62764c60;border-radius:12px;padding:14px;color:#c9d9ad}.private-room-price p{font-size:10px;line-height:1.65}.private-room-price small,.private-room-note{font-size:10px;color:#b0c49a}.private-cinema-dialog button{margin-top:8px;font-size:11px}.private-cinema-dialog .private-close{margin:0;padding:0;width:28px;height:28px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:#172b38;color:#c6e3f3;border-radius:8px}
+.private-cinema-dialog .private-close svg{width:16px;height:16px;display:block;pointer-events:none}.private-primary{background:#8bb2c4!important;color:#10232d!important;font-weight:700}.private-cinema-dialog .private-primary{width:100%}.private-cinema-warning{position:fixed;top:90px;left:50%;transform:translateX(-50%);z-index:130;max-width:min(90vw,380px);padding:10px;background:#182a38ee;color:#f4e8bb;border:1px solid #92734a;border-radius:12px;font-size:12px;box-shadow:0 6px 25px #0006}.private-countdown{display:block;font-variant-numeric:tabular-nums;margin:5px 0;font-size:16px}.private-cinema-warning button{font-size:11px;padding:6px 9px;margin:3px}.private-cinema-manage{position:fixed;right:12px;top:75px;z-index:30;font-size:11px}.private-cinema-dialog[open]{display:block}.private-cinema-warning[hidden],.private-cinema-manage[hidden]{display:none!important}@media(max-width:600px){.private-cinema-dialog{padding:18px}.private-cinema-dialog input,.private-cinema-dialog select{font-size:8px}.private-cinema-warning{top:65px;font-size:11px}.private-cinema-manage{top:54px}}

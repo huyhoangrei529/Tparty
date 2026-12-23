@@ -4,9 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#071321">
-    <title>HOMEGROUND PARTY ONLINE</title>
+    <title>T-VERSE PARTY ONLINE</title>
     <link rel="icon" type="image/png" href="/logo.png">
-    <link rel="stylesheet" href="/style.css?v=20261218-07">
+    <link rel="stylesheet" href="/style.css?v=20261223-temple-mobile">
     <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor-addons/"}}</script>
   </head>
   <body>
@@ -149,6 +149,7 @@
         <div class="context-extra-controls">
         <button id="prostrationPrompt" class="seat-interaction-prompt hidden" type="button" aria-keyshortcuts="R">Quỳ lạy Phật <kbd>R</kbd></button>
         <div class="temple-ritual-prompts">
+          <button id="templeCloudPatriarchPrompt" class="seat-interaction-prompt hidden" type="button" aria-keyshortcuts="B">Bái Tổ Sư <kbd>B</kbd></button>
           <button id="templePrayerPrompt" class="seat-interaction-prompt hidden" type="button" aria-keyshortcuts="T"><span id="templePrayerLabel"></span> <kbd>T</kbd></button>
         </div>
         <div id="postureControls" class="posture-controls hidden" aria-label="Dừng động tác">
@@ -502,7 +503,7 @@
             <img src="/assets/support/vietcombank-qr.png" alt="Mã QR Vietcombank">
             <figcaption>
               <h3>Vietcombank</h3>
-              <p>Số tài khoản <strong>0011.00.1932418</strong></p>
+              <p>Số tài khoản <strong>V999</strong></p>
               <p>Tại Sở giao dịch Ngân hàng Thương mại cổ phần Ngoại thương Việt Nam.</p>
             </figcaption>
           </figure>
@@ -510,23 +511,25 @@
             <img src="/assets/support/vietinbank-qr.png" alt="Mã QR VietinBank">
             <figcaption>
               <h3>VietinBank</h3>
-              <p>Số tài khoản <strong>CT1111 (111602391111)</strong></p>
-              <p>Tại Ngân hàng TMCP Công thương Việt Nam – Chi nhánh TP Hà Nội.</p>
+              <p>Số tài khoản <strong>V555</strong></p>
+              <p>Tại Ngân hàng Thương mại cổ phần Công thương Việt Nam.</p>
             </figcaption>
           </figure>
           <figure>
             <img src="/assets/support/bidv-qr.png" alt="Mã QR BIDV">
             <figcaption>
               <h3>BIDV</h3>
-              <p>Số tài khoản <strong>1200979797</strong></p>
-              <p>Tại Chi nhánh Sở giao dịch 1 - Ngân hàng Thương mại cổ phần Đầu tư và Phát triển Việt Nam.</p>
+              <p>Số tài khoản <strong>509999</strong></p>
+              <p>Tại Ngân hàng Thương mại cổ phần Đầu tư và Phát triển Việt Nam.</p>
             </figcaption>
           </figure>
         </div>
         <div class="support-message">
           <p>Homeground Party là không gian chung được thiết kế với mục đích phi lợi nhuận và hoàn toàn miễn phí.</p>
-          <p>Dù hiện tại đang chạy trên trên máy chủ thử nghiệm hay tương lai phát triển chạy trên máy chủ độc lập thì các khoản chi phí để vận hành máy chủ và phát triển nâng cấp các dự án mới cho Homeground Party đều được team Geniuses Gone Mad đảm nhận và nhà nhà tài trợ chính của team tài trợ mọi chi phí phát sinh</p>
+          <p>Hiện tại đang chạy trên trên máy chủ thử nghiệm và đang trong quá trình tìm Domain, VPS/Cloud Sever,... để chạy trên máy chủ độc lập, tuy nhiên các khoản chi phí để vận hành máy chủ và phát triển nâng cấp các dự án mới cho Homeground Party đều được các thành viên của Team Geniuses Gone Mad đảm nhận và nhà nhà tài trợ chính của team tài trợ mọi chi phí phát sinh</p>
           <p>Nhưng nếu bạn vẫn muốn ủng hộ team thì xin hãy chuyển tới 1 trong các tài khoản phía trên.</p>
+          <p>Việc ủng hộ không đổi được kinh nghiệm, cấp hay vật phẩm. Ủng hộ hay không không ảnh hưởng đến trải nghiệm.</p>
+          <p>Mọi góp ý và những vấn đề phát sinh ảnh hưởng trong quá trình trải nghiệm sẽ được team tiếp thu và xử lý.</p>
           <p>Cảm ơn bạn rất nhiều.</p>
         </div>
       </section>
@@ -645,6 +648,7 @@
       <button id="templeCameraThird" type="button" data-camera="third"><span>Góc nhìn thứ ba</span></button>
       <button id="templeActionBtn" type="button"><span>Hành động</span></button>
       <button id="templeChatBtn" type="button"><span>Trò chuyện</span></button>
+      <button id="templeBoardBtn" type="button"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 13H33Q39 13 41 22L44 32Q45 39 39 38L30 30H18L9 38Q3 39 4 32L7 22Q9 13 15 13Z"/><path d="M14 19V29M9 24H19"/><circle cx="31" cy="21" r="1.8" fill="currentColor"/><circle cx="37" cy="26" r="1.8" fill="currentColor"/></svg><span>Trò chơi</span></button>
       <button id="templeGuideBtn" type="button"><span>Hướng dẫn</span></button>
       <button id="templeMissionsBtn" type="button"><svg aria-hidden="true"><use href="#icon-missions"/></svg><span>Nhiệm vụ</span></button>
       <button id="templeShopBtn" type="button"><svg aria-hidden="true"><use href="#icon-shop-bag"/></svg><span>Cửa hàng</span></button>
@@ -1311,6 +1315,7 @@
       <header class="homepage-bar">
         <div class="homepage-brand"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-media-video"/></svg><strong>HOMEGROUND PARTY</strong></div>
         <nav aria-label="Điểm đến và chức năng">
+          <button type="button" id="homePrivateCinema"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-cinema-room"/></svg>Tạo phòng</button>
           <button type="button" data-home-room="plaza"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-plaza-entry"/></svg>Quảng trường</button>
           <button type="button" data-home-room="gathering"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-waiting-room"/></svg>Phòng chờ</button>
           <button type="button" data-home-panel="shop"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-shop-bag"/></svg>Cửa hàng</button>
@@ -1355,6 +1360,7 @@
             </header>
             <ol id="missionRows" class="mission-rows"></ol>
           </section>
+          <section class="private-mission-card"><strong>＋ Tạo phòng của bạn · 50 Đồng</strong><p>Phòng tồn tại 24 giờ. Bạn trở thành chủ phòng và có thể quản lý quyền truy cập.</p><button type="button" id="missionPrivateCinema">＋ Tạo phòng · 50 Đồng / 24 giờ</button></section>
           <footer class="mission-reset">Nhiệm vụ làm mới sau <b id="missionReset"></b> · 00:00 giờ Việt Nam</footer>
         </div>
       </section>
@@ -1551,6 +1557,6 @@
     </dialog>
     <div id="toast" role="status">
     </div>
-    <script src="/socket.io/socket.io.js"></script><script type="module" src="/js/app.js?v=20261218-07"></script>
+    <script src="/socket.io/socket.io.js"></script><script type="module" src="/js/app.js?v=20261223-lamp-height"></script>
   </body>
 </html>

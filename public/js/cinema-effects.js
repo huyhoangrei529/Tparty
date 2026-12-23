@@ -1,3 +1,4 @@
+import {isOutdoorTemplate} from './private-cinema-layout.js';
 import {CINEMA_SCREEN_Z,CINEMA_SCREEN_WIDTH,CINEMA_STAGE_FRONT_Z,INDOOR_WALL_INNER_X,indoorWallHalfWidth,
   INDOOR_REAR_WALL_Z,OUTDOOR_SCREEN_Z,OUTDOOR_SEATING_ROW_WIDTH,OUTDOOR_STAGE_FRONT_Z,
   OUTDOOR_FLOOR_HALF_WIDTH,OUTDOOR_STAGE_TOP,OUTDOOR_REAR_RAIL_Z,cinemaFloorHeight,indoorWorldFloor,shortestAngleDelta} from './shared.js';
@@ -52,7 +53,7 @@ export const ROBOT_LABELS={charging:'Đang sạc',preparing:'Chuẩn bị',openi
 export const AUTHORITY_LABELS=['','Chủ phòng','Tài khoản được cấp quyền','Quản trị viên'];
 
 export function effectsLayout(id){
-  const outdoor=id==='outdoor';
+  const outdoor=isOutdoorTemplate(id);
   const halfWidth=outdoor?OUTDOOR_FLOOR_HALF_WIDTH:indoorWallHalfWidth(id);
   const screenZ=outdoor?OUTDOOR_SCREEN_Z:CINEMA_SCREEN_Z;
   const screenWidth=outdoor?OUTDOOR_SEATING_ROW_WIDTH:CINEMA_SCREEN_WIDTH;

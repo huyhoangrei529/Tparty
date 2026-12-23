@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {MEDITATION_FISH as station,MEDITATION_FLOOR as floor} from './meditation-layout.js?v=20261207-04';
-import {FISH_BEAT,FISH_IMPACT} from './meditation-session.js?v=20261207-04';
+import {FISH_BEAT,FISH_IMPACT} from './meditation-session.js?v=20261220-01';
 import {wovenTexture} from './meditation-surfaces.js?v=20261207-02';
 
 const v=(x,y,z)=>new THREE.Vector3(x,y,z);

@@ -2,12 +2,12 @@ import * as T from 'three';
 import {TEMPLE_GATE_X,TEMPLE_GATE_COLUMNS,TEMPLE_GATE_LIFT,TEMPLE_GATE_COLUMN_HEIGHTS,TEMPLE_GATE_FOOTING,TEMPLE_GATE_ROOFS,TEMPLE_HALL,TEMPLE_HALL_SIDE_END,TEMPLE_COLUMNS,TEMPLE_FLOOR,TEMPLE_PADS,
   TEMPLE_OFFERING_CARPETS,
   TEMPLE_ALTARS,TEMPLE_GALLERIES,TEMPLE_GALLERY_LINKS,TEMPLE_ROOF_CORNER_LANTERNS,templeGalleryRoof,templeGalleryColumns,templePavilionRoofs,TEMPLE_HALL_ROOFS,TEMPLE_PAVILION_ROOF,templeRoofHeight,TEMPLE_FISH,TEMPLE_INCENSE,TEMPLE_TREE,TEMPLE_POND,TEMPLE_BELL,TEMPLE_BOUNDS,TEMPLE_HALL_BAYS,
-  TEMPLE_STAIR_WIDTH,TEMPLE_STAIR_DEPTH,TEMPLE_RAILS,TEMPLE_COLUMN_LINES,TEMPLE_SHOE_LINE,
-  TEMPLE_PATH_LIGHTS,TEMPLE_COURTS,TEMPLE_COURT_AISLE,TEMPLE_PAVILIONS,templePavilionRails,TEMPLE_OUTDOOR_PADS,TEMPLE_CUSHION,TEMPLE_COURT_CUSHION,TEMPLE_RIBBON_SLOTS,TEMPLE_DECOR_RIBBONS} from './temple-layout.js?v=20261218-07';
+  TEMPLE_STAIR_WIDTH,TEMPLE_STAIR_DEPTH,TEMPLE_RAILS,TEMPLE_COLUMN_LINES,
+  TEMPLE_PATH_LIGHTS,TEMPLE_COURTS,TEMPLE_COURT_AISLE,TEMPLE_PAVILIONS,templePavilionRails,TEMPLE_OUTDOOR_PADS,TEMPLE_CUSHION,TEMPLE_COURT_CUSHION,TEMPLE_RIBBON_SLOTS,TEMPLE_DECOR_RIBBONS} from './temple-layout.js?v=20261222-garden2';
 import {buildTemplePaving,buildTemplePerimeter} from './temple-courtyard.js?v=20261218-07';
-import {buildTempleMonuments} from './temple-monuments.js?v=20261218-07';
+import {buildTempleMonuments} from './temple-monuments.js?v=20261223-lamp-height';
 import {buildTemplePond} from './temple-pond.js?v=20261218-07';
-import {makeTempleCushion} from './temple-merch-models.js?v=20261218-06';
+import {makeTempleCushion} from './temple-merch-models.js?v=20261221-01';
 import {TEMPLE_POND_LILIES} from './temple-lantern.js?v=20261218-07';
 import {templeProduct} from './temple-merchandise.js?v=20261216-08';
 import {templeCushionSkin,templeCushionStyles} from './temple-cushion-skins.js?v=20261215-04';
@@ -18,7 +18,7 @@ import {addMeditationAltar} from './meditation-altar.js?v=20261215-02';
 import {MEDITATION_FLOOR} from './meditation-layout.js?v=20261207-04';
 import {addMokugyo} from './meditation-mokugyo.js?v=20261218-06';
 import {addHangingLanterns} from './meditation-lanterns.js?v=20261207-02';
-import {buildTempleGroundDetail} from './temple-ground-detail.js?v=20261218-07';
+import {buildTempleGroundDetail} from './temple-ground-detail.js?v=20261222-garden2';
 
 const pi=Math.PI;
 const terracotta=['#774334','#8d4d3b','#9e6047','#8f563e','#6b3d35','#aa6247'];
@@ -752,10 +752,6 @@ export function buildTempleArchitecture(root,world){
   });
   templeBatch(root,quad,matCloth,TEMPLE_PADS.map(p=>({x:p.x,y:TEMPLE_FLOOR+.006,z:p.z,sx:TEMPLE_CUSHION.section,sy:.010,
     sz:TEMPLE_CUSHION.section,color:'#716257'}))).userData.walkSurface=true;
-  const footwear=lathe([[0,0],[.15,0],[.158,.021],[.126,.036],[0,.036]],10).scale(1,1,1.65);
-  const shoes=[];
-  for(const s of [-1,1])for(let i=0;i<11;i++)for(const offset of [-.17,.17])shoes.push({x:TEMPLE_SHOE_LINE+1.35+templeNoise(i)*.65,y:TEMPLE_FLOOR+.012,z:s*(5+i*1.25+offset),ry:.7+templeNoise(i+4)*1.8,color:i%2?'#523a35':'#776250'});
-  templeBatch(root,footwear,brick,shoes);
   const instrument=new T.Group();root.add(instrument);
   const mokugyo=addMokugyo(instrument,grain,TEMPLE_FISH);
 

@@ -1,5 +1,5 @@
-import {TEMPLE_POND,TEMPLE_STATIONS,templeGround} from './temple-layout.js?v=20261218-07';
-import {TEMPLE_LANTERN_CONTACT} from './temple-rules.js?v=20261215-01';
+import {TEMPLE_POND,TEMPLE_STATIONS,templeGround} from './temple-layout.js?v=20261221-01';
+import {TEMPLE_LANTERN_CONTACT} from './temple-rules.js?v=20261221-01';
 
 const pond=TEMPLE_POND;
 const noise=i=>{const n=Math.sin(i*12.9898+78.233)*43758.5453;return n-Math.floor(n);};

@@ -4,6 +4,22 @@ const gameplayKeys=new Set(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyQ','KeyR','Sp
 
 const zoomPaths={zoomIn:'M5 12h14M12 5v14',zoomOut:'M5 12h14'};
 
+// Choose the closest free rectangle to the preferred bottom corner. Candidates
+// are the viewport edges and the edges of the visible temple overlays.
+function templeControlPosition(bounds,width,height,obstacles,side){
+  const gap=8,preferredX=side==='left'?bounds.left:bounds.right-width,preferredY=bounds.bottom-height;
+  const xs=[preferredX,bounds.left,bounds.right-width],ys=[preferredY,bounds.top];
+  for(const r of obstacles){xs.push(r.left-width-gap,r.right+gap);ys.push(r.top-height-gap,r.bottom+gap);}
+  let best=null,bestScore=Infinity;
+  for(const x of xs)for(const y of ys){
+    if(x<bounds.left||x+width>bounds.right||y<bounds.top||y+height>bounds.bottom)continue;
+    if(obstacles.some(r=>x<r.right+gap&&x+width>r.left-gap&&y<r.bottom+gap&&y+height>r.top-gap))continue;
+    const score=Math.hypot(x-preferredX,y-preferredY);
+    if(score<bestScore){best={x,y};bestScore=score;}
+  }
+  return best;
+}
+
 export function mountMobileControls(root,world,{isAvailable,isBlocked,readState,run}){
   function group(parent,name){
     const element=document.createElement('div');
@@ -143,8 +159,29 @@ export function mountMobileControls(root,world,{isAvailable,isBlocked,readState,
   const functionRail=document.getElementById('functionRail');
   const seatStatus=document.querySelector('.cinema-bottom'),chat=document.getElementById('floatingChatMessages');
   const caption=document.getElementById('mediaCaption');
+  const templeToolbar=document.getElementById('templeToolbar');
+  const templeBoardPanel=document.querySelector('.board-game-panel');
+  const templeOverlays=[...document.querySelectorAll('#templeHud,#app .topbar nav,#templeFishing,#templeFishing button,#templeRhythm,#templeRhythm button,#templeTask,#templePrayerPrompt,#templePrayerPrompt button,#actionMenu,#cameraHelpPanel,#chatBox,.board-game-panel')];
   function visible(element){
     return element.getClientRects().length>0&&getComputedStyle(element).visibility==='visible';
+  }
+  function fitTemple(){
+    const viewport=window.visualViewport,rect=root.getBoundingClientRect(),style=getComputedStyle(root),gap=8;
+    const bounds={left:Math.max(rect.left+(parseFloat(style.paddingLeft)||0),viewport?.offsetLeft??0)+gap,
+      top:Math.max(rect.top+(parseFloat(style.paddingTop)||0),viewport?.offsetTop??0)+gap,
+      right:Math.min(rect.right-(parseFloat(style.paddingRight)||0),(viewport?.offsetLeft??0)+(viewport?.width??innerWidth))-gap,
+      bottom:Math.min(rect.bottom-(parseFloat(style.paddingBottom)||0),(viewport?.offsetTop??0)+(viewport?.height??innerHeight))-gap};
+    if(templeToolbar&&visible(templeToolbar))bounds.bottom=Math.min(bounds.bottom,templeToolbar.getBoundingClientRect().top-gap);
+    const obstacles=[...templeOverlays,...docks].filter(visible).map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
+    for(const [group,side] of [[left,'left'],[right,'right']]){
+      const {width,height}=group.getBoundingClientRect();
+      if(!width||!height)continue;
+      const point=templeControlPosition(bounds,width,height,obstacles,side)??{
+        x:side==='left'?bounds.left:Math.max(bounds.left,bounds.right-width),y:Math.max(bounds.top,bounds.bottom-height)};
+      root.style.setProperty(`--temple-touch-${side}-x`,`${point.x-rect.left}px`);
+      root.style.setProperty(`--temple-touch-${side}-y`,`${point.y-rect.top}px`);
+      obstacles.push({left:point.x,top:point.y,right:point.x+width,bottom:point.y+height});
+    }
   }
   function fit(){
     if(!active)return;
@@ -157,6 +194,7 @@ export function mountMobileControls(root,world,{isAvailable,isBlocked,readState,
     root.style.setProperty('--touch-rail-clearance',Math.ceil(railClearance)+'px');
     if(visible(roomHeader))seatStatus.style.setProperty('--touch-seat-top',Math.ceil(roomHeader.getBoundingClientRect().bottom+7)+'px');
     if(!root.hidden){
+      if(root.classList.contains('temple-touch-controls'))fitTemple();
       const controlTop=Math.min(left.getBoundingClientRect().top,right.hidden?Infinity:right.getBoundingClientRect().top);
       const aboveControls=Math.ceil(innerHeight-controlTop+7)+'px';
       chat.style.setProperty('--touch-overlay-bottom',aboveControls);
@@ -170,14 +208,24 @@ export function mountMobileControls(root,world,{isAvailable,isBlocked,readState,
       if(active)cancel();
       return;
     }
-    const cinema=world.mode==='cinema';
-    if((context.parentNode===right)!==cinema){
-      if(cinema)right.append(context,equipment);
-      else left.prepend(equipment,context);
-      right.hidden=!cinema;
-      root.classList.toggle('cinema-touch-controls',cinema);
+    // The board game is a modal interaction surface. Hide world movement and
+    // camera controls while it owns the screen, then restore them on close.
+    if(world.mode==='an-lac'&&templeBoardPanel&&visible(templeBoardPanel)){
+      if(!root.hidden)cancel();
+      root.hidden=true;
+      return;
     }
-    if(root.hidden){root.hidden=false;fit();}
+    const cinema=world.mode==='cinema',temple=world.mode==='an-lac',usesRight=cinema||temple;
+    const changedMode=root.classList.contains('temple-touch-controls')!==temple||root.classList.contains('cinema-touch-controls')!==cinema;
+    if((context.parentNode===right)!==usesRight){
+      if(usesRight)right.append(context,equipment);
+      else left.prepend(equipment,context);
+    }
+    right.hidden=!usesRight;
+    root.classList.toggle('cinema-touch-controls',cinema);
+    root.classList.toggle('temple-touch-controls',temple);
+    const needsFit=root.hidden||changedMode;
+    if(root.hidden)root.hidden=false;
     const state=readState(contextAction);
     if(cinema)right.toggleAttribute('data-active-exit',!!state.exit);
     labelContext(ctxE,'E','Tương tác',state.interact,state.hideInactive);
@@ -187,6 +235,7 @@ export function mountMobileControls(root,world,{isAvailable,isBlocked,readState,
     if(state.prayer&&standingPrayer.textContent!==state.prayer){standingPrayer.textContent=state.prayer;standingPrayer.setAttribute('aria-label',state.prayer);}
     if(!pray.hidden){const label=typeof state.prostration==='string'?state.prostration:'Quỳ lạy Phật';if(pray.textContent!==label)pray.textContent=label;pray.setAttribute('aria-label',label);}
     stick.toggleAttribute('data-fast',Boolean(world.touchStick?.fast&&world.canTouchSprint()&&!world.sprintSuppressed));
+    if(needsFit)fit();
   }
 
   function selectInput(mode){
@@ -229,14 +278,15 @@ export function mountMobileControls(root,world,{isAvailable,isBlocked,readState,
   matchMedia('(orientation: portrait)').addEventListener('change',()=>{cancel();fit();queueRefresh();});
   coarse.addEventListener('change',()=>{if(!inputMode)setActive(prefersTouch());});
   const sizes=new ResizeObserver(fit);
-  for(const element of [...docks,roomHeader,functionRail,left,right])sizes.observe(element);
+  for(const element of [...docks,roomHeader,functionRail,left,right,templeToolbar,...templeOverlays].filter(Boolean))sizes.observe(element);
   const display=new MutationObserver(()=>{
     if(root.closest('.functions-hidden'))cancel();
     fit();queueRefresh();
   });
-  for(const element of document.querySelectorAll('dialog,.modal,#app,#cinemaPanel,#seatMap,#chatBox,#queueModal,#ownerPanel,#optionsPanel,#actionMenu,#cameraHelpPanel,#icuPanel,#icuBoardPanel')){
+  for(const element of document.querySelectorAll('dialog,.modal,#app,#cinemaPanel,#seatMap,#chatBox,#queueModal,#ownerPanel,#optionsPanel,#actionMenu,#cameraHelpPanel,#icuPanel,#icuBoardPanel,.board-game-panel')){
     display.observe(element,{attributes:true,attributeFilter:['class','open']});
   }
+  for(const element of [templeToolbar,...templeOverlays].filter(Boolean))display.observe(element,{attributes:true,attributeFilter:['class','hidden','open']});
   setActive(prefersTouch());
   world.touchInputAllowed=isPlaying;
   world.touchButtonPressed=()=>taps.size>0;

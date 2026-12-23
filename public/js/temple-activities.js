@@ -1,9 +1,9 @@
-import {templeStation,templeGround,templeBlocked,templeCushionsNear,TEMPLE_INCENSE_SITES,TEMPLE_GUANYIN,TEMPLE_BELL,TEMPLE_DRUM,TEMPLE_PAVILIONS} from './temple-layout.js?v=20261218-07';
-import {TEMPLE_SWEEP_READY,TEMPLE_SWEEP_RETURN,TEMPLE_BELL_IMPACT,TEMPLE_RIBBON_ATTACH} from './temple-rules.js?v=20261216-01';
+import {templePad,templeStation,templeGround,templeBlocked,templeCushionsNear,TEMPLE_INCENSE_SITES,TEMPLE_GUANYIN,TEMPLE_BELL,TEMPLE_DRUM,TEMPLE_PAVILIONS} from './temple-layout.js?v=20261221-01';
+import {TEMPLE_SWEEP_READY,TEMPLE_SWEEP_RETURN,TEMPLE_BELL_IMPACT,TEMPLE_RIBBON_ATTACH,TEMPLE_INCENSE_PLACE} from './temple-rules.js?v=20261221-01';
 
 // Nhịp, thời lượng và chuyển động gốc được lấy mẫu theo dấu thời gian máy chủ.
 export const TEMPLE_BEAT=1000,TEMPLE_RHYTHM_MS=30_000;
-export const TEMPLE_ACTIVITY_LENGTH={incense:17000,hallIncense:17000,candle:4250,flowers:3730,bell:7000,ribbon:8400,lotus:3450,fortune:3200,drum:7140,planting:4400,fishing:3400,sweep:30_000,prayer:Infinity,patriarch:12450};
+export const TEMPLE_ACTIVITY_LENGTH={incense:17000,hallIncense:17000,candle:4250,flowers:3730,bell:7000,ribbon:8400,lotus:3450,fortune:3200,drum:7140,planting:4400,fishing:3400,sweep:30_000,prayer:Infinity,patriarch:Infinity};
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 export const templeEase=n=>{const t=clamp(n,0,1);return t*t*(3-2*t);};
 export const templeProgress=(start,end,now)=>templeEase((now-start)/(end-start));
@@ -55,7 +55,7 @@ export function templeKneelingPrayer(action,now){
   const bow=.17*templeProgress(250,1050,phase)*(1-templeProgress(1650,2560,phase))*
     (stopped?1-templeProgress(action.returnAt,action.returnAt+470,now):1);
   const hands=templeProgress(920,1730,age)*(stopped?1-templeProgress(action.returnAt+240,action.returnAt+790,now):1);
-  return {entry,padTop:0,standingUp:stopped,compactKneel:true,prostration:{hands,bow}};
+  return {entry,padTop:templePad(action.padId)?.padTop??.172,standingUp:stopped,prostration:{hands,bow}};
 }
 export function sampleTempleAction(session,now){
   if(session.kind==='incense'&&now>=session.arriveAt&&session.incenseSteps){
@@ -74,6 +74,14 @@ export function sampleTempleAction(session,now){
     const x=step.x+(step.toX-step.x)*t,z=step.z+(step.toZ-step.z)*t;
     return {x,z,y:templeGround(x,z),rotation:step.rotation,phase:0,walking:t<.999};
   }
+  if(session.kind==='hallIncense'&&session.indoorIncenseApproach&&now>=session.arriveAt){
+    const {from,to}=session.indoorIncenseApproach;
+    const age=Math.min(now,session.returnAt??Infinity)-session.performAt;
+    const advance=templeProgress(5650,6100,age)*(1-templeProgress(TEMPLE_INCENSE_PLACE+180,TEMPLE_INCENSE_PLACE+820,age));
+    const recovery=session.returnAt==null?1:1-templeProgress(session.returnAt,session.endAt,now);
+    const fraction=advance*recovery,x=from.x+(to.x-from.x)*fraction,z=from.z+(to.z-from.z)*fraction;
+    return {x,y:templeGround(x,z),z,rotation:from.face,phase:0,walking:fraction>0&&fraction<.999};
+  }
   const spot=session.target??templeStation(session.id);
   if(!spot)return null;
   const t=templeEase((now-session.startedAt)/Math.max(1,session.arriveAt-session.startedAt));
@@ -91,7 +99,7 @@ export function sampleTempleAction(session,now){
     templeProgress(session.performAt+TEMPLE_RIBBON_ATTACH+260,session.performAt+TEMPLE_RIBBON_ATTACH+820,
       Math.min(now,session.returnAt??Infinity)):0;
   x-=.23*Math.sin(rotation)*ribbonStep;z-=.23*Math.cos(rotation)*ribbonStep;
-  const step=session.padId?templeGround(x,z,true)-templeGround(x,z):0;
+  const step=session.padId?(templeGround(x,z,true)-templeGround(x,z))*(session.kind==='prayer'&&now>=session.performAt?1-templeKneelingPrayer(session,now).entry:1):0;
   return {x,y:templeGround(x,z)+step,z,rotation,phase,walking:ribbonStep>0&&ribbonStep<1||t<.999&&Math.hypot(spot.x-session.x,spot.z-session.z)>.02};
 }
 

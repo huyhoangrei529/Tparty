@@ -167,3 +167,9 @@ export function t1DoorsBlock(states,now,x,z,radius){
   }
   return false;
 }
+
+// Private esports rooms retain only the open meditation doorway.
+export function privateT1WallBlocked(x,z,radius){
+  if(x+radius>T1_INNER_WALL)return true;
+  return x<0&&t1DoorWallBlocked(x,z,radius);
+}

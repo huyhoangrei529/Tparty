@@ -1,5 +1,5 @@
-import {TEMPLE_ALTAR_OFFERINGS} from './temple-layout.js?v=20261218-07';
-import {ALTAR_OFFERING_CONTACT} from './temple-rules.js?v=20261215-01';
+import {TEMPLE_ALTAR_OFFERINGS} from './temple-layout.js?v=20261221-01';
+import {ALTAR_OFFERING_CONTACT} from './temple-rules.js?v=20261221-01';
 
 const ease=(a,b,x)=>{
   const t=Math.max(0,Math.min(1,(x-a)/(b-a)));

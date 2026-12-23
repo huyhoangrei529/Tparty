@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {templePlantProduct,templeProduct} from './temple-merchandise.js?v=20261216-08';
-import {createTempleRobeCloth,fitDisplayTempleRobe} from './temple-robe.js?v=20261216-08';
+import {createTempleRobeCloth,fitDisplayTempleRobe} from './temple-robe.js?v=20261220-01';
 import {templeCushionTier,templeRobeOrnament,templeRobeTier} from './temple-cosmetic-design.js?v=20261216-08';
 import {buildTempleWeapon,buildTempleCloud} from './temple-gear-models.js?v=20261218-06';
 
@@ -407,6 +407,7 @@ export function makeTemplePlant(seedId){
   }else if(item.key==='bougainvillea'){
     for(let i=0;i<8;i++){
       const a=i*2.399,r=.13+(i%3)*.14,x=Math.cos(a)*r,z=Math.sin(a)*r,y=.45+.09*(i%4);
+      branch([[0,0,0],[x*.48,y*.48,z*.48],[x,y,z]],.024);
       crown(x,y,z,.29,.75);bloom(x,y+.18,z,.104);bloom(x+.12,y+.11,z+.07,.091);
     }
   }else{
@@ -427,6 +428,58 @@ export function makeTemplePlant(seedId){
   }
   instances(canopy,['pine','parasol','sapling'].includes(item.key)?color:greens,foliage);
   instances(canopy,color,flowers);instances(canopy,flowers.length?mat('#f6c34b'):color,centers);
+  return {root,canopy};
+}
+
+// World plants use separate young geometry before reaching the existing mature model.
+export function makeTemplePlantStage(seedId,stage){
+  if(stage>=3)return makeTemplePlant(seedId);
+  if(seedId==='lotus'){
+    const {root,canopy}=makeLotusPot();
+    const fraction=[.38,.62,.86][stage];
+    canopy.scale.set(fraction,fraction,fraction);
+    canopy.position.y=.445*(1-fraction);
+    for(let i=0;i<canopy.children.length;i++)canopy.children[i].visible=i<[2,4,9][stage];
+    return {root,canopy};
+  }
+  const item=templePlantProduct(seedId)??templePlantProduct('sapling');
+  const root=new T.Group(),canopy=new T.Group();root.add(canopy);
+  const bark=mat(seedId==='bamboo'?'#739449':'#795139');
+  const leafColors={sala:'#376647',bougainvillea:'#47713c',apricot:'#779443',peach:'#5c884c',frangipani:'#71985f'};
+  const leaf=mat(leafColors[seedId]??item.color);
+  const leafShapes={parasol:[1.35,.39,1.05],sala:[.87,.30,.64],apricot:[.91,.24,.42],peach:[1.18,.24,.39],
+    frangipani:[1.06,.35,.83],bougainvillea:[.80,.35,.67],pine:[1.32,.20,1],sapling:[1,.30,.67]};
+  const shape=leafShapes[seedId]??[1,.32,.66];
+  const flower=mat(item.color);
+  const leaves=[],flowers=[],joints=[];
+  const h=[.36,.79,1.33][stage],n=[1,3,5][stage];
+  const stem=(a,b,c,width)=>stroke(canopy,[a,b,c],width,bark);
+  if(seedId==='bamboo'){
+    for(let i=0;i<n;i++){
+      const a=i*2.399963,x=Math.sin(a)*.085*i,z=Math.cos(a)*.085*i,height=h*(1-.08*(i%3));
+      stem([x,0,z],[x+.025,height*.5,z],[x+.06,height,z],.017+stage*.007);
+      for(let j=1;j<=stage+1;j++)joints.push({x:x+.06*j/(stage+2),y:height*j/(stage+2),z,sx:.033,sy:.014,sz:.033});
+      for(let k=0;k<stage+2;k++)leaves.push({x:x+.06+(k%2?.085:-.075),y:height*(.86-k*.10),z,sx:.105+stage*.02,sy:.021,sz:.043,rz:k%2?.46:-.46});
+    }
+  }else{
+    const pine=seedId==='pine',wide=seedId==='parasol',bush=seedId==='bougainvillea';
+    stem([0,0,0],[.018,h*.48,0],[0,h,0],.018+stage*.015);
+    for(let i=0;i<(seedId==='sapling'?(stage===0?1:2):n+1);i++){
+      const a=i*2.399963,y=h*(.56+.36*i/Math.max(1,n)),spread=(wide?.21:.14)*(1+stage*.41),x=Math.cos(a)*spread,z=Math.sin(a)*spread;
+      const start=bush?[0,0,0]:[0,y*.66,0];
+      stem(start,[x*.43,y*.84,z*.44],[x,y,z],.009+stage*.006);
+      const size=(.11+stage*.045)*(wide?1.25:1);
+      for(let j=0;j<=(seedId==='sapling'?0:stage);j++){
+        const b=a+j*2.399963;
+        leaves.push({x:x+Math.cos(b)*size*.35,y:y+j*.022,z:z+Math.sin(b)*size*.35,
+          sx:size*shape[0],sy:size*shape[1],sz:size*shape[2],ry:b,rz:pine?0:.34*Math.cos(b)});
+      }
+      if(stage===2&&['sala','bougainvillea','apricot','peach','frangipani'].includes(seedId))
+        flowers.push({x,y:y+.035,z,sx:.043,sy:.061,sz:.043});
+    }
+  }
+  if(joints.length)instances(canopy,leaf,joints,new T.CylinderGeometry(1,1,1,8));
+  instances(canopy,leaf,leaves);instances(canopy,flower,flowers);
   return {root,canopy};
 }
 

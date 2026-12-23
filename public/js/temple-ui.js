@@ -1,14 +1,14 @@
 import {templeProduct} from './temple-merchandise.js?v=20261217-01';
 import * as T from 'three';
 import {cloudClearance} from './temple-ride.js?v=20261217-01';
-import {TEMPLE_BEAT,TEMPLE_RHYTHM_MS,templeRitualTargets} from './temple-activities.js?v=20261218-07';
-import {TEMPLE_STATIONS,TEMPLE_POND,TEMPLE_GATE_X,templeIncenseSite,templeNearRibbon,templePondWalkway} from './temple-layout.js?v=20261218-07';
+import {TEMPLE_BEAT,TEMPLE_RHYTHM_MS,templeRitualTargets} from './temple-activities.js?v=20261220-02';
+import {TEMPLE_STATIONS,TEMPLE_POND,TEMPLE_GATE_X,TEMPLE_PLANT_GARDENS,templeGardenNear,templeIncenseSite,templeNearRibbon,templePondWalkway} from './temple-layout.js?v=20261222-garden2';
 import {createTempleAudio} from './temple-audio.js?v=20261218-07';
 import {templePreferences} from './temple-preferences.js?v=20261216-01';
 import {showTempleSettings} from './temple-settings-ui.js?v=20261218-02';
-import {templeShop} from './temple-shop-ui.js?v=20261218-06';
+import {templeShop} from './temple-shop-ui.js?v=20261222-garden2';
 import {preloadTempleShopImages,showTempleShopImage} from './temple-shop-images.js?v=20261218-06';
-import {TEMPLE_SWEEP_MS,TEMPLE_SHAKE_TARGET,templeFishingPhase,templeFishingZone,templeAdvanceFishing} from './temple-rules.js?v=20261216-01';
+import {TEMPLE_SWEEP_MS,TEMPLE_SHAKE_TARGET,templeFishingPhase,templeFishingZone,templeAdvanceFishing} from './temple-rules.js?v=20261221-01';
 
 const $=id=>document.getElementById(id);
 const storage={get(key){try{return JSON.parse(localStorage.getItem(key));}catch{return null;}},set(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{}}};
@@ -68,7 +68,7 @@ export function mountTempleUi({socket,getWorld,getPlayerId,music,open,close,toas
   }
   function hide(){resetView();shop.reset();view='';close('templeModal');getWorld()?.focusControls();}
   function send(data,done,silent=false){
-    socket.timeout(3500).emit('temple:activity',data,(error,result)=>{
+    socket.timeout(7000).emit('temple:activity',data,(error,result)=>{
       if((error||!result?.ok)&&!silent){
         const seconds=Math.ceil(((result?.readyAt??0)-now())/1000);
         toast(seconds>0?`Vị trí sẽ sẵn sàng sau ${seconds} giây.`:labels[result?.error]||'Chưa thể thực hiện. Vui lòng thử lại.');
@@ -108,7 +108,7 @@ export function mountTempleUi({socket,getWorld,getPlayerId,music,open,close,toas
     if(!active||entry.open||!avatar||localActivity()||avatar.userData.meditation||avatar.userData.action||world.blocksStandingMovement())return null;
     const {incense,cushions,prayer,patriarchNearby,standingPrayer}=templeRitualTargets(avatar.position);
     const playerId=getPlayerId(),available=owner=>!owner||owner===playerId;
-    const free=!cushions.length||cushions.some(p=>available(world.temple?.stations[p.id])&&available(world.meditationOccupancy?.[p.id]));
+    const free=!cushions.length||cushions.some(p=>available(world.temple?.stations[p.id])&&available(world.meditationOccupancy?.[p.id])&&!world.isBlocked(p.x,p.z,.31,true));
     return {prayer:incense?(stationAvailable(incense)?incense:null):prayer&&(free||standingPrayer)?'prayer':null,
       patriarch:free,patriarchNearby:free&&patriarchNearby};
   }
@@ -360,7 +360,7 @@ ribbonStart.onclick=()=>{
         }
       }
       const list=node('div');container.append(list);let shown=0;
-      const appendPage=()=>{for(const mail of data.items.slice(shown,shown+30)){const card=button(mail.title,()=>showMailbox('read',mail.id),'temple-mail-card');card.append(node('small',mail.sender+' · '+date(mail.at)+(mail.claimedAt==null?' · Có quà chưa nhận':' · Đã nhận')));if(!mail.readAt)card.classList.add('unread');list.append(card);}shown+=30;more.hidden=shown>=data.items.length;};
+      const appendPage=()=>{for(const mail of data.items.slice(shown,shown+30)){const card=button(mail.title,()=>showMailbox('read',mail.id),'temple-mail-card');card.append(node('small',mail.sender+' · '+date(mail.at)+(mail.claimedAt==null?' · Có quà chưa nhận':' · Đã nhận')));if(mail.claimedAt==null)card.classList.add('unread');list.append(card);}shown+=30;more.hidden=shown>=data.items.length;};
       const more=button('Xem thêm',appendPage);container.append(more);appendPage();
       if(!data.items.length)container.append(node('p','Chưa có thư.'));display('mailbox','Hòm thư',container);
     }catch{toast('Không thể mở hòm thư. Vui lòng thử lại.');}
@@ -502,7 +502,7 @@ ribbonStart.onclick=()=>{
       const point=getWorld()?.local?.position;
       const id=Object.keys(TEMPLE_STATIONS).find(id=>{
         const spot=TEMPLE_STATIONS[id];
-        return point&&spot.kind==='garden'&&Math.hypot(point.x-spot.x,point.z-spot.z)<=spot.radius;
+        return point&&spot.kind==='garden'&&(Math.hypot(point.x-spot.x,point.z-spot.z)<=spot.radius||TEMPLE_PLANT_GARDENS.some(g=>g.id===id&&templeGardenNear(g,point)));
       });
       if(id)shop.open(id,null,true);
       else toast('Đến lối vào vườn để trồng cây.');

@@ -1,6 +1,6 @@
 import {TEMPLE_BELL,TEMPLE_DRUM,TEMPLE_FISH,TEMPLE_GATE_X,TEMPLE_GUANYIN,TEMPLE_INCENSE,TEMPLE_OUTDOOR_PADS,TEMPLE_STATIONS,
-  TEMPLE_PLANT_GARDENS,TEMPLE_PADS,TEMPLE_POND,TEMPLE_TOWER,templePavilionEntrance} from './temple-layout.js?v=20261218-07';
-import {sampleMeditation} from './meditation-session.js?v=20261211-02';
+  TEMPLE_PLANT_GARDENS,TEMPLE_PADS,TEMPLE_POND,TEMPLE_TOWER,templePavilionEntrance} from './temple-layout.js?v=20261221-01';
+import {sampleMeditation} from './meditation-session.js?v=20261220-01';
 
 const pi=Math.PI;
 const pond=TEMPLE_POND,pondClearance=pond.radius+2.75;

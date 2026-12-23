@@ -1,8 +1,56 @@
 import * as T from 'three';
-import {TEMPLE_BANYANS,TEMPLE_BOUNDS,TEMPLE_GATE_X,TEMPLE_HALL,TEMPLE_PATHS,TEMPLE_PLANT_GARDENS,TEMPLE_PLOTS,TEMPLE_GARDEN_DECOR,TEMPLE_COURT_WALKS,
-  TEMPLE_TOWER_PATH_END,TEMPLE_TOWER,TEMPLE_GUANYIN,TEMPLE_POND,TEMPLE_AXIAL_HALF_WIDTH,TEMPLE_OUTDOOR_WORSHIP,TEMPLE_PATH_BRANCHES,TEMPLE_LATERAL_PATH_END,templeBlocked} from './temple-layout.js?v=20261218-07';
+import {TEMPLE_BANYANS,TEMPLE_BOUNDS,TEMPLE_GATE_X,TEMPLE_HALL,TEMPLE_PATHS,TEMPLE_PLANT_GARDENS,TEMPLE_GARDEN_SIGNS,TEMPLE_PLOTS,TEMPLE_GARDEN_GRID,TEMPLE_COURT_WALKS,
+  TEMPLE_TOWER_PATH_END,TEMPLE_TOWER,TEMPLE_GUANYIN,TEMPLE_POND,TEMPLE_AXIAL_HALF_WIDTH,TEMPLE_OUTDOOR_WORSHIP,TEMPLE_PATH_BRANCHES,TEMPLE_LATERAL_PATH_END,templeBlocked} from './temple-layout.js?v=20261222-garden2';
+
+function buildGardenSigns(root,{box,canvas,materials}){
+  const styles=new Map();
+  for(const sign of TEMPLE_GARDEN_SIGNS){
+    const isBoard=sign.kind==='board',w=sign.width,h=sign.height;
+    if(!styles.has(sign.kind)){
+      const shape=new T.Shape(),x=w/2,y=h/2;
+      if(isBoard){
+        const r=.12;
+        shape.moveTo(-x+r,-y);shape.lineTo(x-r,-y);shape.quadraticCurveTo(x,-y,x,-y+r);
+        shape.lineTo(x,y-r);shape.quadraticCurveTo(x,y,x-r,y);shape.lineTo(-x+r,y);
+        shape.quadraticCurveTo(-x,y,-x,y-r);shape.lineTo(-x,-y+r);shape.quadraticCurveTo(-x,-y,-x+r,-y);
+      }else{
+        shape.moveTo(-x,-y);shape.lineTo(x,-y);shape.lineTo(x-.20,0);shape.lineTo(x,y);
+        shape.lineTo(-x,y);shape.lineTo(-x+.20,0);shape.lineTo(-x,-y);
+      }
+      const body=new T.ExtrudeGeometry(shape,{depth:.10,bevelEnabled:false,curveSegments:4});body.translate(0,0,-.05);
+      const face=new T.ShapeGeometry(shape,4),uv=face.attributes.uv;
+      for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/w+.5,uv.getY(i)/h+.5);
+      const texture=canvas(512,128,(ctx,width,height)=>{
+        const gradient=ctx.createLinearGradient(0,0,0,height);
+        gradient.addColorStop(0,isBoard?'#49321b':'#856237');gradient.addColorStop(1,isBoard?'#2f2114':'#614521');
+        ctx.fillStyle=gradient;ctx.fillRect(0,0,width,height);
+        ctx.strokeStyle='#e1c594';ctx.lineWidth=5;ctx.beginPath();
+        if(isBoard)ctx.roundRect(6,6,width-12,height-12,24);
+        else{ctx.moveTo(9,7);ctx.lineTo(width-9,7);ctx.lineTo(width-45,height/2);ctx.lineTo(width-9,height-7);ctx.lineTo(9,height-7);ctx.lineTo(45,height/2);ctx.closePath();}
+        ctx.stroke();ctx.fillStyle='#fff0c7';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 48px sans-serif';
+        if(isBoard){
+          ctx.beginPath();ctx.arc(105,43,10,0,Math.PI*2);ctx.fill();
+          ctx.beginPath();ctx.moveTo(105,50);ctx.lineTo(91,80);ctx.lineTo(119,80);ctx.closePath();ctx.fill();
+          ctx.fillRect(87,79,36,7);
+        }
+        ctx.fillText(isBoard?'Vườn cờ':'Vườn trồng cây',isBoard?290:256,67,isBoard?315:415);
+      });
+      texture.anisotropy=4;
+      styles.set(sign.kind,{body,face,material:new T.MeshBasicMaterial({map:texture,toneMapped:false})});
+    }
+    const {body,face,material}=styles.get(sign.kind),group=new T.Group();
+    group.name=sign.id;group.position.set(sign.x,0,sign.z);group.rotation.y=sign.rotation;root.add(group);
+    const panelY=1.73,postHeight=panelY-h/2+.035;
+    for(const x of isBoard?[0]:[-w*.32,w*.32])box(group,materials.dark,x,postHeight/2,0,.13,postHeight,.09);
+    const plaque=new T.Mesh(body,materials.wood);plaque.position.y=panelY;plaque.receiveShadow=true;group.add(plaque);
+    for(const side of [-1,1]){
+      const plate=new T.Mesh(face,material);plate.position.set(0,panelY,side*.052);plate.rotation.y=side<0?Math.PI:0;group.add(plate);
+    }
+  }
+}
 
 export function buildTempleGroundDetail(root,{box,mesh,batch,noise,canvas,materials}){
+  buildGardenSigns(root,{box,canvas,materials});
   const soil=new T.MeshStandardMaterial({color:'#785846',roughness:1});
   soil.map=canvas(128,128,(g,w,h)=>{
     g.fillStyle='#bfa590';g.fillRect(0,0,w,h);
@@ -12,70 +60,25 @@ export function buildTempleGroundDetail(root,{box,mesh,batch,noise,canvas,materi
     }
   });
   soil.map.wrapS=soil.map.wrapT=T.RepeatWrapping;soil.map.repeat.set(5,5);
-  const rope=new T.MeshStandardMaterial({color:'#b18f58',roughness:.98});
-  const pole=new T.CylinderGeometry(.105,.14,.84,9);
-  const coverGeometry=new T.IcosahedronGeometry(1,0),coverMaterial=new T.MeshStandardMaterial({roughness:.97});
+  const bed=new T.CylinderGeometry(1,1,.035,96);
+  const mound=new T.LatheGeometry([[0,.015],[.77,.015],[.77,.045],[.68,.084],[.46,.105],[0,.105]].map(([r,y])=>new T.Vector2(r,y)),32);
+  const cultivated=soil.clone();cultivated.color.set('#8b674c');
+  const patchSoil=soil.clone();patchSoil.color.set('#ac7953');
+  patchSoil.map=soil.map.clone();patchSoil.map.repeat.set(1.3,1.3);patchSoil.map.needsUpdate=true;
+  const rim=new T.RingGeometry(9.06,9.15,96).rotateX(-Math.PI/2);
+  const edging=new T.MeshStandardMaterial({color:'#b5a273',roughness:1,side:T.DoubleSide});
   for(const garden of TEMPLE_PLANT_GARDENS){
-    const {x,z,halfX:w,halfZ:d,side:s}=garden,entry=z-s*d;
-    box(root,soil,x,.008,z,w*2,.018,d*2,true);
-    const segments=[[[x-w,entry],[x-w,z+s*d]],[[x-w,z+s*d],[x+w,z+s*d]],
-      [[x+w,z+s*d],[x+w,entry]],[[x-w,entry],[x-1.4,entry]],[[x+1.4,entry],[x+w,entry]]];
-    const posts=new Map();
-    for(const [[ax,az],[bx,bz]] of segments){
-      const steps=Math.ceil(Math.hypot(bx-ax,bz-az)/2.05);
-      let previous;
-      for(let i=0;i<=steps;i++){
-        const t=i/steps,px=ax+(bx-ax)*t,pz=az+(bz-az)*t;
-        posts.set([px.toFixed(3),pz.toFixed(3)].join('|'),{x:px,y:.42,z:pz});
-        if(previous){
-          const a=new T.Vector3(...previous),b=new T.Vector3(px,.63,pz),dip=a.clone().lerp(b,.50);dip.y-=.18;
-          mesh(root,new T.TubeGeometry(new T.CatmullRomCurve3([a,dip,b]),8,.034,5),rope);
-        }
-        previous=[px,.63,pz];
-      }
-    }
-    batch(root,pole,materials.wood,[...posts.values()]);
-    for(const p of TEMPLE_PLOTS.filter(p=>p.garden===garden.id)){
-      const patch=mesh(root,new T.CylinderGeometry(.86,1.02,.10,16),soil,p.x,.067,p.z);patch.name=p.id;
-      for(const sign of [-1,1])box(root,materials.wood,p.x+sign*1.12,.065,p.z,.10,.13,2.22);
-    }
-    const cover=[],gardenPlots=TEMPLE_PLOTS.filter(p=>p.garden===garden.id);
-    for(let gx=-w+.64;gx<w-.46;gx+=.56)for(let gz=-d+.61;gz<d-.49;gz+=.57){
-      const key=x+gx*19+gz*31,dx=gx+(noise(key+11)-.5)*.24,dz=gz+(noise(key+51)-.5)*.23;
-      if(gardenPlots.every(plot=>Math.abs(plot.x-x-dx)>.98)||Math.abs(dx)<.59&&dz*s< -d+.98)continue;
-      const scale=.17+noise(key+26)*.23;
-      cover.push({x:x+dx,y:.06+noise(key+8)*.045,z:z+dz,sx:scale*1.1,sy:scale*.35,sz:scale,
-        color:['#315d3f','#406d45','#557c43','#618644','#72934c'][Math.floor(noise(key+17)*5)]});
-    }
-    batch(root,coverGeometry,coverMaterial,cover);
-    const foliage=[],trunks=[],buds=[],pots=[];
-    for(const plot of TEMPLE_PLOTS.filter(p=>p.garden===garden.id)){
-      // Compact groundcover surrounds the planting point without filling the walking lanes.
-      for(let i=0;i<10;i++){
-        const seed=plot.x*11+plot.z*7+i,angle=i*2.399963;
-        const r=.19+noise(seed)*.53,x=plot.x+Math.cos(angle)*r,z=plot.z+Math.sin(angle)*r;
-        const size=.24+noise(seed+28)*.21,height=.27+noise(seed+73)*.44;
-        trunks.push({x,y:height/2+.08,z,sy:height,sx:.55,sz:.55});
-        foliage.push({x,y:height+.07,z,sx:size,sy:size*.77,sz:size,color:['#426c41','#537c40','#69924d','#81975b'][i%4]});
-        if(i%3===0)buds.push({x,y:height+size*.65,z,sx:.13,sy:.114,sz:.13,color:i%2?'#d49b99':'#e4bd66'});
-      }
-    }
-    for(const p of TEMPLE_GARDEN_DECOR.filter(p=>p.garden===garden.id)){
-      const seed=p.seed,kind=seed%4,h=[.68,1.46,1.24,.94][kind]+noise(seed+54)*.41;
-      if(kind===0)pots.push({...p,y:.187,sx:.95,sy:1,sz:.95});
-      trunks.push({...p,y:h/2+(kind===0?.16:.02),sy:h,sx:kind===0?.40:1,sz:kind===0?.40:1});
-      for(let i=0;i<9;i++){
-        const a=i*2.399+seed,r=.09+noise(i+seed*3)*.44,y=h+.11*noise(i+seed*73),size=kind===0?.18:.34;
-        const pos={x:p.x+Math.cos(a)*r,y,z:p.z+Math.sin(a)*r,sx:size*1.20,sy:size*.68,sz:size,
-          color:['#518553','#69944d','#3b754b','#5d8345'][(seed+i)%4]};foliage.push(pos);
-        if(i%2===0&&(kind===0||kind===2))buds.push({...pos,y:y+.17,sx:.088,sy:.106,sz:.081,color:kind===0?'#dc839d':'#d7a477'});
-      }
-    }
-    const standard=color=>new T.MeshStandardMaterial({color,roughness:.91});
-    batch(root,new T.CylinderGeometry(.049,.071,1,8),standard('#6b543a'),trunks);
-    batch(root,new T.CylinderGeometry(.33,.25,.35,12),standard('#77939f'),pots);
-    const leaves=new T.SphereGeometry(1,9,6),tint=standard('#ffffff');
-    batch(root,leaves,tint,foliage);batch(root,leaves,tint,buds);
+    const base=mesh(root,bed,cultivated,garden.x,.019,garden.z);
+    base.name=garden.id+'-circular-soil';base.scale.set(garden.radius,1,garden.radius);base.receiveShadow=true;
+    const edge=mesh(root,rim,edging,garden.x,.039,garden.z);edge.name=garden.id+'-boundary';
+    const plots=TEMPLE_PLOTS.filter(plot=>plot.garden===garden.id);
+    const patches=batch(root,mound,patchSoil,plots.map((plot,i)=>({x:plot.x,y:0,z:plot.z,ry:i*2.399,
+      color:['#ddc2a8','#e6c8a9','#cfab8c','#c7a582','#d8b693'][i%5]})));
+    patches.name=garden.id+'-cultivated-plots';patches.receiveShadow=true;
+    const furrow=new T.RingGeometry(.52,.57,24).rotateX(-Math.PI/2);
+    const furrowMaterial=new T.MeshStandardMaterial({color:'#725039',roughness:1,side:T.DoubleSide});
+    const furrows=batch(root,furrow,furrowMaterial,plots.map(plot=>({x:plot.x,y:TEMPLE_GARDEN_GRID.soilTop+.002,z:plot.z})));
+    furrows.name=garden.id+'-soil-furrows';furrows.receiveShadow=true;
   }
   const zones=new Map(),soilColor=['#4e682e','#426734','#56753b','#658049','#587544','#3f6138'];
   const ring=TEMPLE_POND.radius+TEMPLE_POND.pathWidth;
@@ -95,7 +98,7 @@ export function buildTempleGroundDetail(root,{box,mesh,batch,noise,canvas,materi
       return along>p.from-.18&&along<p.to+.18&&Math.abs(across-p.center)<p.halfWidth+.24;
     });
     if(axis||cross||trail||platform||court||courtPaths||d<ring+.26||templeBlocked(x,z,.15)||x<TEMPLE_HALL.front&&x>TEMPLE_HALL.back&&Math.abs(z)<TEMPLE_HALL.halfWidth+.4||
-      TEMPLE_PLANT_GARDENS.some(g=>Math.abs(x-g.x)<g.halfX+.25&&Math.abs(z-g.z)<g.halfZ+.25)||
+      TEMPLE_PLANT_GARDENS.some(g=>Math.hypot(x-g.x,z-g.z)<g.radius+.25)||
       TEMPLE_BANYANS.some(tree=>Math.hypot(x-tree.x,z-tree.z)<7.22))continue;
     const key=[Math.floor(x/18),Math.floor(z/18)].join('|');
     if(!zones.has(key))zones.set(key,[]);

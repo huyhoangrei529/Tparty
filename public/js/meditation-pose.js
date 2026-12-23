@@ -1,7 +1,7 @@
 import {Vector3,Quaternion} from 'three';
 import {solveTwoBone} from './avatar-actions.js?v=20261213-02';
 import {MEDITATION_PAD_TOP} from './meditation-layout.js';
-import {meditationEase} from './meditation-session.js?v=20261210-03';
+import {meditationEase} from './meditation-session.js?v=20261220-01';
 import {fishHandPose} from './meditation-mokugyo.js?v=20261218-06';
 
 const up=new Vector3(0,1,0);

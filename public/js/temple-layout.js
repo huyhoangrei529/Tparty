@@ -1,3 +1,4 @@
+import {BOARD_TABLES} from './board-game-layout.js';
 import {MEDITATION_TIERS,MEDITATION_SECONDARY_ALTAR} from './meditation-layout.js?v=20261207-04';
 import {ALTAR_ORNAMENTS} from './meditation-altar-ornaments.js';
 
@@ -111,11 +112,11 @@ export function templeAerialRoots(tree){
 }
 export const TEMPLE_BANYAN_ROOTS=rootsFor(TEMPLE_BANYAN);
 export const TEMPLE_INCENSE={x:-10.7,z:0,radius:1.68};
-const incenseX=TEMPLE_INCENSE.x;
-export const TEMPLE_OUTDOOR_INCENSE={
-  stand:{x:incenseX+2.11,z:-.96,face:Math.atan2(-1.35,.44)},
-  pray:{x:incenseX+3.15,z:-1.25,face:Math.atan2(-3.15,1.25)}
+const incenseFront=distance=>{
+  const x=TEMPLE_INCENSE.x+distance,z=TEMPLE_INCENSE.z;
+  return {x,z,face:Math.atan2(TEMPLE_INCENSE.x-x,TEMPLE_INCENSE.z-z)};
 };
+export const TEMPLE_OUTDOOR_INCENSE={stand:incenseFront(2.11),pray:incenseFront(3.15)};
 export const TEMPLE_FORTUNE_STAND=pavilion('fortune',-10.6,-46.0,3.84,3.84,.22);
 export const TEMPLE_PAVILIONS=[TEMPLE_BELL,TEMPLE_DRUM,TEMPLE_FORTUNE_STAND];
 export const templePavilionEntrance=p=>({x:p.x+p.halfX+p.stairDepth,z:p.z});
@@ -131,17 +132,64 @@ export const TEMPLE_DRUMSTICK_RESTS=[-1,1].map(side=>({
   x:TEMPLE_DRUM_HOLDER.x+side*.13,y:drumHolderTop+TEMPLE_DRUMSTICK_MODEL.tipRadius,z:TEMPLE_DRUM_HOLDER.z-.40
 }));
 export const TEMPLE_DRUM_HANDLE_REST_HEIGHT=TEMPLE_DRUMSTICK_MODEL.tipRadius-TEMPLE_DRUMSTICK_MODEL.shaftRadius*TEMPLE_DRUMSTICK_MODEL.shaftScale;
-export const TEMPLE_GARDEN_GRID={columns:5,rows:3,columnGap:2.86,rowGap:3.72};
-export const TEMPLE_PLANT_GARDENS=[{id:'garden-1',x:-28.8,z:-61.0,side:-1},{id:'garden-2',x:-28.8,z:61.0,side:1}]
-  .map(g=>({...g,halfX:9.65,halfZ:8.35}));
-export const TEMPLE_PLOTS=TEMPLE_PLANT_GARDENS.flatMap(g=>Array.from({length:TEMPLE_GARDEN_GRID.rows},(_,row)=>
-  Array.from({length:TEMPLE_GARDEN_GRID.columns},(_,col)=>({id:`${g.id}-${row*TEMPLE_GARDEN_GRID.columns+col+1}`,
-    garden:g.id,x:g.x+(col-(TEMPLE_GARDEN_GRID.columns-1)/2)*TEMPLE_GARDEN_GRID.columnGap,
-    z:g.z+g.side*(row-(TEMPLE_GARDEN_GRID.rows-1)/2)*TEMPLE_GARDEN_GRID.rowGap,side:g.side}))).flat());
+export const TEMPLE_GARDEN_GRID={rowCounts:[3,7,9,9,9,9,9,7,3],spacing:1.85,plotRadius:.77,soilTop:.105};
+const gardenBanyan=TEMPLE_BANYANS.find(tree=>tree.id==='sweep-drum');
+export const TEMPLE_PLANT_GARDENS=[-1,1].map((side,index)=>({
+  id:'garden-'+(index+1),x:gardenBanyan.x,z:side*63,side,radius:9.15,halfX:9.15,halfZ:9.15
+}));
+export const TEMPLE_GARDEN_SIGNS=[
+  {id:'board-garden-sign',kind:'board',x:-36,z:49.5,width:2.55,height:.59,rotation:Math.PI},
+  ...TEMPLE_PLANT_GARDENS.map(g=>({id:g.id+'-sign',kind:'plant',x:g.x+3.1,z:g.z-g.side*(g.radius+1.35),width:2.82,height:.61,rotation:g.side>0?Math.PI:0}))
+];
+export const TEMPLE_PLOTS=TEMPLE_PLANT_GARDENS.flatMap(g=>{
+  let number=15;
+  const legacyColumns=[1,2,4,6,7];
+  return TEMPLE_GARDEN_GRID.rowCounts.flatMap((count,row)=>Array.from({length:count},(_,col)=>{
+    const dx=(col-(count-1)/2)*TEMPLE_GARDEN_GRID.spacing,dz=g.side*(row-4)*TEMPLE_GARDEN_GRID.spacing;
+    const legacyColumn=legacyColumns.indexOf(col),legacyRow=[2,4,6].indexOf(row);
+    const id=legacyRow>=0&&legacyColumn>=0?legacyRow*5+legacyColumn+1:++number;
+    return {id:g.id+'-'+id,garden:g.id,row,col,dx,dz,x:g.x+dx,z:g.z+dz,side:g.side};
+  }));
+});
+// Mature decorative plants appear on six perimeter plots per garden, yielding to player plants.
+export function templeGardenDisplayPlants(records){
+  const occupied=new Set(records.map(p=>templePlantDisplayPlot(p)?.id));
+  const decoration=TEMPLE_PLOTS.filter(p=>((p.row===0||p.row===8)&&p.col===1)||((p.row===2||p.row===6)&&(p.col===0||p.col===8))).filter(p=>!occupied.has(p.id));
+  return [...records,...decoration.map(p=>({plotId:p.id,displayPlotId:p.id,seedId:['sapling','peach','pine'][(p.row+p.col)%3],plantedAt:0,growthMs:1,decorative:true}))];
+}
 const gardenPlotsById=new Map(TEMPLE_PLOTS.map(p=>[p.id,p]));
-export const templePlantDisplayPlot=plantId=>gardenPlotsById.get(plantId?.split('~',1)[0]);
-export const TEMPLE_GARDEN_DECOR=TEMPLE_PLANT_GARDENS.flatMap(g=>[-1,1].flatMap(s=>Array.from({length:6},(_,i)=>({
-  x:g.x+s*(g.halfX-1.30),z:g.z+(i-2.5)*(g.halfZ-1.70)/2.5,radius:.73,seed:i+6*(s>0),garden:g.id}))));
+export function templePlantDisplayPlot(plant){
+  const id=typeof plant==='string'?plant:plant?.displayPlotId===null?null:plant?.displayPlotId??plant?.plotId;
+  return gardenPlotsById.get(id?.split('~',1)[0]);
+}
+export function assignTempleGardenPlots(records){
+  if(!records)return records;
+  const ordered=Object.entries(records).sort(([,a],[,b])=>a.plantedAt-b.plantedAt||a.plotId.localeCompare(b.plotId));
+  const used=new Set(),pending=[],assigned=new Map();
+  for(const [key,plant] of ordered){
+    const preferred=plant.displayPlotId??(!plant.plotId.includes('~')?plant.plotId:null);
+    const plot=gardenPlotsById.get(preferred);
+    if(plot&&!used.has(plot.id)){used.add(plot.id);assigned.set(key,plot.id);}
+    else pending.push([key,plant]);
+  }
+  for(const [key,plant] of pending){
+    const original=templePlantDisplayPlot(plant.plotId);
+    const available=original?TEMPLE_PLOTS.filter(p=>p.garden===original.garden&&!used.has(p.id)):[];
+    available.sort((a,b)=>Math.hypot(a.x-original.x,a.z-original.z)-Math.hypot(b.x-original.x,b.z-original.z));
+    const plot=available[0];
+    if(plot)used.add(plot.id);
+    assigned.set(key,plot?.id??null);
+  }
+  let next=records;
+  for(const [key,plant] of ordered){
+    const id=assigned.get(key);
+    if(id===plant.displayPlotId||plant.displayPlotId===undefined&&id===plant.plotId)continue;
+    if(next===records)next={...records};
+    next[key]={...plant,displayPlotId:id};
+  }
+  return next;
+}
+export const templeGardenNear=(garden,point,extra=1)=>Math.hypot(point.x-garden.x,point.z-garden.z)<=garden.radius+extra;
 export const TEMPLE_RIBBON_STATIONS=['ribbon','ribbon-north','ribbon-south'];
 export const TEMPLE_PRAYER_BRANCHES=Array.from({length:15},(_,i)=>{
   const angle=i*2.399963,spread=3.2+landscapeNoise(i+13)*5.05;
@@ -182,7 +230,7 @@ export const TEMPLE_GARDEN_TREES=[
 ];
 export const TEMPLE_BAMBOO=[
   ...[-1,1].flatMap(side=>Array.from({length:17},(_,i)=>({x:-106+i*10.0,z:side*(73.5+(i%2)*.30)}))
-    .filter(p=>!TEMPLE_PLANT_GARDENS.some(g=>Math.abs(g.x-p.x)<g.halfX+1.7&&Math.abs(g.z-p.z)<g.halfZ+2))),
+    .filter(p=>!([-1,1].some(side=>Math.abs(-28.8-p.x)<11.35&&Math.abs(side*61-p.z)<10.35)))),
   ...[-1,1].flatMap(side=>[15,25,36,46,55].map(z=>({x:TEMPLE_GATE_X-2.55,z:side*z}))),
   ...[-1,1].flatMap(side=>[8,18,29,42,55,67].map(z=>({x:TEMPLE_BOUNDS.minX+2.4,z:side*z})))
 ];
@@ -266,7 +314,7 @@ export function templeIncenseSite(id){
   if(!burner)return null;
   const {x,z}=burner,scale=burner.scale??1;
   const floor=outdoor?0:TEMPLE_FLOOR;
-  return {burner,floor,scale,outdoor,ash:[x+(outdoor?.76:.11*scale),outdoor?1.668:burner.ashY,z-(outdoor?.52:0)],
+  return {burner,floor,scale,outdoor,ash:[x+(outdoor?.76:.11*scale),outdoor?1.668:burner.ashY,z],
     ...(!outdoor&&{tray:[burner.stand-.32,floor+1.12,z+.15],flame:[burner.stand-.35,floor+1.32,z-.18]})};
 }
 export const TEMPLE_PROSTRATION_LAYOUT={pads:TEMPLE_PADS,bounds:{step:.55,minX:TEMPLE_HALL.back,maxX:TEMPLE_STEP,
@@ -363,9 +411,9 @@ export const TEMPLE_STATIONS=Object.freeze({
     return [`fish-${i+1}`,{label:'Câu cá',kind:'fishing',x:TEMPLE_POND.x+r*Math.cos(a),z:r*Math.sin(a),face:Math.atan2(-Math.cos(a),-Math.sin(a)),radius:1.35}];
   })),
   ...Object.fromEntries([...TEMPLE_SHEDDING_TREES,...TEMPLE_PLANTED_SWEEP_TREES].map(tree=>[tree.id,{label:'Quét lá',kind:'sweep',x:tree.x,z:tree.z,face:0,radius:tree.leafRadius??TEMPLE_SWEEP_RADIUS}])),
-  ...Object.fromEntries(TEMPLE_PLANT_GARDENS.map(g=>[g.id,{label:'Trồng cây',kind:'garden',x:g.x,z:g.z-g.side*(g.halfZ-.6),face:0,radius:3.05}]))
+  ...Object.fromEntries(TEMPLE_PLANT_GARDENS.map(g=>[g.id,{label:'Trồng cây',kind:'garden',x:g.x,z:g.z-g.side*g.radius,face:0,radius:3.05}]))
 });
-export const TEMPLE_PLANT_STATIONS=Object.fromEntries(TEMPLE_PLOTS.map(p=>[p.id,{kind:'planting',x:p.x,z:p.z-p.side*1.43,face:p.side>0?0:Math.PI,radius:12}]));
+export const TEMPLE_PLANT_STATIONS=Object.fromEntries(TEMPLE_PLOTS.map(p=>[p.id,{kind:'planting',x:p.x,z:p.z-p.side*.925,face:p.side>0?0:Math.PI,radius:12}]));
 export const templeStation=id=>TEMPLE_STATIONS[id]??TEMPLE_PLANT_STATIONS[id];
 export const TEMPLE_POND_ACTIONS={'pond-fishing':'fishing','pond-lotus':'lotus'};
 const pondStations=Object.entries(TEMPLE_STATIONS).filter(([,spot])=>spot.kind==='fishing'||spot.kind==='lotus');
@@ -429,6 +477,8 @@ export const TEMPLE_WALLS=[...[-1,1].flatMap(s=>[
   {x:compoundCenter,z:s*TEMPLE_BOUNDS.maxZ,rx:compoundHalf,rz:.47}
 ]),{x:TEMPLE_BOUNDS.minX,z:0,rx:.47,rz:TEMPLE_BOUNDS.maxZ}];
 const solid=[
+  ...BOARD_TABLES.flatMap(t=>[[t.x,t.z,1.1,1.1],...t.seats.map(s=>[s.x,s.z,.43,.43])]),
+  ...TEMPLE_GARDEN_SIGNS.map(s=>[s.x,s.z,s.width/2,.11]),
   ...TEMPLE_GATE_COLUMNS.map(z=>[TEMPLE_GATE_X,z,TEMPLE_GATE_FOOTING.size/2,TEMPLE_GATE_FOOTING.size/2]),
   ...TEMPLE_WALLS.map(({x,z,rx,rz})=>[x,z,rx,rz]),
   ...[-1,1].map(s=>[hallSideCenter,s*TEMPLE_HALL.halfWidth,hallSideDepth/2,.29]),
@@ -438,10 +488,6 @@ const solid=[
   [TEMPLE_FISH.instrumentX,0,.46,.48],
   [TEMPLE_FORTUNE_STAND.x-1.94,TEMPLE_FORTUNE_STAND.z,.51,2.72],
 
-  ...TEMPLE_PLANT_GARDENS.flatMap(g=>[-1,1].flatMap(s=>[
-    [g.x+s*g.halfX,g.z,.12,g.halfZ],[g.x,g.z+g.side*g.halfZ,g.halfX,.12],
-    [g.x+s*(g.halfX+1.4)/2,g.z-g.side*g.halfZ,(g.halfX-1.4)/2,.12]
-  ])),
   ...TEMPLE_GARDENS.map(p=>[p.x,p.z,p.w/2,p.d/2]),
   ...TEMPLE_GARDEN_TREES.map(([x,z,,style])=>[x,z,style==='coconut'||style==='areca'?.23:.38,style==='coconut'||style==='areca'?.23:.38]),
   ...TEMPLE_BAMBOO.map(({x,z})=>[x,z,.56,.55]),
@@ -454,8 +500,8 @@ const solid=[
     ...[-1,1].flatMap(a=>[-1,1].map(b=>[p.x+a*(p.halfX-.49),p.z+b*(p.halfZ-.49),.51,.51]))
   ])
 ];
-const circles=[TEMPLE_TREE,...TEMPLE_BANYANS,...TEMPLE_BANYANS.flatMap(rootsFor),...TEMPLE_BANYANS.flatMap(templeAerialRoots).filter(r=>r.low),...TEMPLE_GARDEN_DECOR,...TEMPLE_GUANYIN_LAMPS,...TEMPLE_TOWER_LAMPS,TEMPLE_INCENSE,{...TEMPLE_BELL,radius:1},
-  {...TEMPLE_DRUM,radius:1.24},TEMPLE_GUANYIN,TEMPLE_TOWER,TEMPLE_POND,...TEMPLE_PLOTS.map(p=>({...p,radius:.70}))];
+const circles=[TEMPLE_TREE,...TEMPLE_BANYANS,...TEMPLE_BANYANS.flatMap(rootsFor),...TEMPLE_BANYANS.flatMap(templeAerialRoots).filter(r=>r.low),...TEMPLE_GUANYIN_LAMPS,...TEMPLE_TOWER_LAMPS,TEMPLE_INCENSE,{...TEMPLE_BELL,radius:1},
+  {...TEMPLE_DRUM,radius:1.24},TEMPLE_GUANYIN,TEMPLE_TOWER,TEMPLE_POND];
 const collisionCells=new Map(),collisionSize=8;
 function indexObstacle(bounds,contains){
   const [minX,minZ,maxX,maxZ]=bounds;
@@ -488,10 +534,11 @@ export function templeIncenseReserved(x,z,r,owner,ignore,from){
     return distance<r+.35&&(!from||distance<Math.hypot(from.x-p.x,from.z-p.z)-.0001);
   });
 }
-export function templeWeaponPlacement(origin,heading,occupancy,owner){
-  for(const radius of [1.02,1.22,1.42,1.65])for(const turn of [Math.PI/2,-Math.PI/2,Math.PI,0,Math.PI*.75,-Math.PI*.75]){
+export function templeWeaponPlacement(origin,heading,occupancy,owner,approach,blocked=()=>false){
+  const turns=approach?[Math.PI*.75,-Math.PI*.75,Math.PI/2,-Math.PI/2,Math.PI,0]:[Math.PI/2,-Math.PI/2,Math.PI,0,Math.PI*.75,-Math.PI*.75];
+  for(const radius of [1.02,1.22,1.42,1.65])for(const turn of turns){
     const x=origin.x+Math.sin(heading+turn)*radius,z=origin.z+Math.cos(heading+turn)*radius;
-    if(!templeBlocked(x,z,.29)&&!templeReserved(x,z,.29,occupancy,owner))return {x,z,y:templeGround(x,z)};
+    if(!templeBlocked(x,z,.29)&&!templeReserved(x,z,.29,occupancy,owner)&&!blocked(x,z))return {x,z,y:templeGround(x,z)};
   }
   return null;
 }
@@ -517,6 +564,7 @@ export function templeNearby(player,occupancy,excludeKind,ownId,accept=id=>!id.s
   if(!player)return null;
   const distance=p=>Math.hypot(player.x-p.x,player.z-p.z);
   const close=Object.entries(TEMPLE_STATIONS).filter(([id,p])=>accept(id,p)&&(!excludeKind||p.kind!==excludeKind)&&distance(p)<p.radius&&(!occupancy?.[id]||['sweep','fishing','fortune','drum','bell','candle','flowers'].includes(p.kind??id)));
+  for(const garden of TEMPLE_PLANT_GARDENS)if(templeGardenNear(garden,player)&&!close.length)close.push([garden.id,{x:player.x,z:player.z}]);
   if(player.x<TEMPLE_STEP||templeOutdoorWorship(player.x,player.z))for(const pad of padsNear(player.x,player.z,1.36))if((!occupancy?.[pad.id]||occupancy[pad.id]===ownId)&&distance(pad)<1.36)close.push([pad.id,pad]);
   return close.sort((a,b)=>distance(a[1])-distance(b[1]))[0]?.[0]??null;
 }

@@ -16,6 +16,10 @@ export const TEMPLE_LANTERN_CONTACT=2440;
 export const DEFAULT_TEMPLE_LANTERN_LIFETIME=86_400_000;
 export const ALTAR_OFFERING_CONTACT={candle:2840,flowers:2430};
 export const templeGrowth=(plant,now)=>Math.max(0,Math.min(1,(now-plant.plantedAt)/Math.max(1,plant.growthMs)));
+// The visual cycle finishes after 90 minutes of a 24-hour life. Shorter legacy
+// lifetimes keep the same proportions so every plant can reach maturity.
+export const templePlantVisualGrowth=(plant,now)=>templeGrowth({...plant,growthMs:Math.min(90*60_000,Math.max(1,plant.growthMs??86_400_000)/16)},now);
+export const templePlantGrowthStage=progress=>progress<1/6?0:progress<.5?1:progress<1?2:3;
 
 
 export const TEMPLE_FISH_HOOK_MS=1050,TEMPLE_FISH_FIGHT_MS=18_000;
@@ -50,5 +54,6 @@ export function templeAdvanceFishing(state,hookedAt,now,seed){
   }
   return {cursor,progress,tension,held,at};
 }
-export const TEMPLE_PATRIARCH_BOWS=Object.freeze([1450,4490,7530]);
+export const TEMPLE_PATRIARCH_START=1450;
 export const TEMPLE_PATRIARCH_BOW_TIMING=Object.freeze([790,560,920]);
+export const TEMPLE_PATRIARCH_CYCLE=TEMPLE_PATRIARCH_BOW_TIMING.reduce((sum,ms)=>sum+ms,0);

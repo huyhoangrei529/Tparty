@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {TEMPLE_POND} from './temple-layout.js?v=20261218-07';
+import {TEMPLE_POND} from './temple-layout.js?v=20261221-01';
 import {KOI_COUNT,sampleTempleKoi} from './temple-koi-motion.js?v=20261218-07';
 
 const TAU=2*Math.PI;

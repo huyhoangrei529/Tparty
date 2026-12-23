@@ -1,8 +1,8 @@
 import * as T from 'three';
-import {TEMPLE_BELL,TEMPLE_DRUM,TEMPLE_DRUMSTICK_RESTS,TEMPLE_RIBBON_SLOTS,TEMPLE_POND,templeGround,templeIncenseSite} from './temple-layout.js?v=20261218-07';
-import {templeProgress as ease,templeSweepStroke,templeBellAngle} from './temple-activities.js?v=20261218-07';
+import {TEMPLE_BELL,TEMPLE_DRUM,TEMPLE_DRUMSTICK_RESTS,TEMPLE_RIBBON_SLOTS,TEMPLE_POND,templeGround,templeIncenseSite} from './temple-layout.js?v=20261221-01';
+import {templeProgress as ease,templeSweepStroke,templeBellAngle} from './temple-activities.js?v=20261220-02';
 import {TEMPLE_BELL_IMPACT,TEMPLE_DRUM_STRIKES,TEMPLE_FISH_CAST_MS,TEMPLE_RIBBON_ATTACH,TEMPLE_INCENSE_IGNITE,TEMPLE_INCENSE_PLACE,
-  TEMPLE_SWEEP_READY,TEMPLE_SWEEP_RETURN,TEMPLE_PATRIARCH_BOWS,TEMPLE_PATRIARCH_BOW_TIMING,templeFishingPhase} from './temple-rules.js?v=20261216-06';
+  TEMPLE_SWEEP_READY,TEMPLE_SWEEP_RETURN,TEMPLE_PATRIARCH_START,TEMPLE_PATRIARCH_CYCLE,TEMPLE_PATRIARCH_BOW_TIMING,templeFishingPhase} from './temple-rules.js?v=20261221-01';
 
 const vector=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const scale=T.MathUtils.lerp;
@@ -39,10 +39,10 @@ const fixed=pose=>({...pose,fixedHands:[true,true],elbowPoles:[[-1,-.88,-.18],[1
 
 export function joinedPrayer(age,{patriarch=false,returnAt,endAt}={}){
   const cycle=(age-3700)%6300;
-  const amount=patriarch?TEMPLE_PATRIARCH_BOWS.reduce((v,at)=>Math.max(v,bow(age,at,...TEMPLE_PATRIARCH_BOW_TIMING)),0):
+  const amount=patriarch?(age<TEMPLE_PATRIARCH_START?0:bow((age-TEMPLE_PATRIARCH_START)%TEMPLE_PATRIARCH_CYCLE,0,...TEMPLE_PATRIARCH_BOW_TIMING)):
     age<3700?0:bow(cycle,0,900,1250,1050);
   const recovering=returnAt!=null,stop=recovering?Math.max(0,age-returnAt):0;
-  const join=ease(0,1000,age)*(1-(recovering?ease(650,endAt-returnAt,stop):patriarch?ease(11400,12450,age):0));
+  const join=ease(0,1000,age)*(1-(recovering?ease(650,endAt-returnAt,stop):0));
   const lean=(patriarch?.44:.26)*amount*(recovering?1-ease(0,720,stop):1);
   return {weight:1,handWeight:join,leanX:lean,drop:.025*join,feet:patriarch?[[-.115,0,0],[.115,0,0]]:planted,
     head:[.125*join+.24*lean,0,0],face:{squint:.47*join},shoulderIn:[.095,.095],
@@ -216,12 +216,13 @@ function outdoorIncense(action,actor,now,age){
 }
 
 function incense(action,actor,now,age){
-  const base=vector(0,.68,.49),tray=vector(-.13,.86,.32),flame=vector(.12,1.34,.49);
+  const site=templeIncenseSite(action.id);
+  const ash=local(actor,...(action.incensePoint??site.ash)),tray=local(actor,...site.tray),flame=local(actor,...site.flame);
   const offering=vector(0,1.51,.31);
   const ignite=TEMPLE_INCENSE_IGNITE,place=TEMPLE_INCENSE_PLACE;
-  const position=sample(age,[[0,tray],[790,tray],[1450,vector(.10,1.23,.29)],[1960,flame.add(vector(0,-.27,0))],
-    [ignite+240,flame],[2810,offering],[5120,offering],[5650,vector(0,1.21,.34)],[place-380,base.clone().add(vector(0,.39,0))],
-    [place,base.clone().add(vector(0,.27,0))]]);
+  const position=sample(age,[[0,tray],[790,tray],[1450,vector(.10,1.23,.29)],[1960,flame.clone().add(vector(0,-.27,0))],
+    [ignite+240,flame],[2810,offering],[5120,offering],[5650,vector(0,1.21,.34)],[place-380,ash.clone().add(vector(0,.39,0))],
+    [place,ash.clone().add(vector(0,.27,0))]]);
   const cancelled=action.returnAt!=null&&action.returnAt-action.performAt<place;
   const stow=cancelled?ease(action.returnAt,action.endAt,now):0;
   position.lerp(tray,stow);
@@ -235,15 +236,16 @@ function incense(action,actor,now,age){
       handWeight:prayer.handWeight*(1-ease(15650,17000,age))}};
   }
   const forwardLean=.52*bow(age,0,530,240,600)+.32*bow(age,1420,510,460,410)+.48*bow(age,5440,620,510,620);
-  return {prop,lit:age>=ignite&&stow<.94,placed:site.outdoor?age>=place&&!cancelled:action.placedAt!=null,
-    pose:fixed({weight:1,handWeight:ease(0,720,age)*(1-ease(place+130,place+830,age))*(1-ease(.77,1,stow)),
+  const walking=action.indoorIncenseApproach&&((age>=5650&&age<6100)||(age>=place+180&&age<place+820));
+  return {prop,lit:age>=ignite&&stow<.94,placed:action.placedAt!=null,
+    pose:fixed({weight:walking?0:1,handWeight:ease(0,720,age)*(1-ease(place+130,place+830,age))*(1-ease(.77,1,stow)),
       handWeights:[ease(850,1480,age),1],hands:sides.map(side=>hand(position.clone().add(vector(side*.071,-.18,-.04)),
         up,vector(-side,0,0),.45)),shoulderLift:.16,shoulderIn:[.085,.085],leanX:forwardLean*(1-stow),
-      drop:.11*bow(age,0,660,280,490),feet:planted,head:[.19*bow(age,2460,400,2100,520),0,0],face:{squint:.38}})};
+      drop:.11*bow(age,0,660,280,490),shiftZ:.15*ease(5650,place,age)*(1-ease(place,place+820,age)),feet:planted,head:[.19*bow(age,2460,400,2100,520),0,0],face:{squint:.38}})};
 }
 
 export function sampleTemplePerformance(action,actor,now){
-  if(!action||!actor||now<action.arriveAt)return null;
+  if(!action||!actor||now<action.performAt)return null;
   const age=now-action.performAt,time=Math.min(now,action.returnAt??Infinity)-action.performAt;
   switch(action.kind){
     case 'prayer':case 'patriarch':{

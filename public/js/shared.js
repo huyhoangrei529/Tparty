@@ -1,3 +1,4 @@
+import {cinemaTemplate} from './private-cinema-layout.js';
 import {T1_CINEMA_ID} from './t1-cinema.js';
 
 export const SEAT_IDS = [
@@ -173,8 +174,8 @@ export const INDOOR_SECTION_AISLE_WIDTH = 3.2;
 export const INDOOR_SIDE_AISLE_WIDTH = 3.2;
 export const INDOOR_WALL_INNER_X = 13.33;
 export const T1_STAGE_WING_WIDTH=1.8;
-export const indoorWallHalfWidth=roomId=>INDOOR_WALL_INNER_X+(roomId==='t1'?T1_STAGE_WING_WIDTH:0);
-export const indoorPostureFrontLimit=(roomId,x)=>roomId==='t1'&&Math.abs(x)>INDOOR_WALL_INNER_X?-22.30:-22;
+export const indoorWallHalfWidth=roomId=>INDOOR_WALL_INNER_X+(cinemaTemplate(roomId)==='t1'?T1_STAGE_WING_WIDTH:0);
+export const indoorPostureFrontLimit=(roomId,x)=>cinemaTemplate(roomId)==='t1'&&Math.abs(x)>INDOOR_WALL_INNER_X?-22.30:-22;
 export const INDOOR_ROOM_WALL_X = INDOOR_WALL_INNER_X+.25;
 export const INDOOR_OUTER_SEAT_X = INDOOR_WALL_INNER_X-INDOOR_SIDE_AISLE_WIDTH-INDOOR_SEAT_WIDTH/2;
 export function clampPosition(p={}, bounds={x:24,z:24}) { return {x:Math.max(-bounds.x,Math.min(bounds.x,Number(p.x)||0)),z:Math.max(-bounds.z,Math.min(bounds.z,Number(p.z)||0))}; }
@@ -213,27 +214,27 @@ export function seatPosition(seatId, roomId='rap1') {
     const firstZ=GATHERING_STAGE.frontZ+GATHERING_ROW_GAP+INDOOR_CHAIR_HALF_WIDTH;
     return {x:index<6?-4.65:4.65,y:0,z:firstZ+(index%6)*1.9};
   }
-  if(roomId==='outdoor'&&OUTDOOR_BAR_STOOL_IDS.includes(seatId)){const index=OUTDOOR_BAR_STOOL_IDS.indexOf(seatId),stoolX=OUTDOOR_BAR_COUNTER_CENTER_X+OUTDOOR_BAR_DEPTH_X/2+.65;return{x:stoolX,y:0,z:OUTDOOR_BAR_CENTER_Z+(index-1)*OUTDOOR_BAR_STOOL_PITCH};}
+  if(cinemaTemplate(roomId)==='outdoor'&&OUTDOOR_BAR_STOOL_IDS.includes(seatId)){const index=OUTDOOR_BAR_STOOL_IDS.indexOf(seatId),stoolX=OUTDOOR_BAR_COUNTER_CENTER_X+OUTDOOR_BAR_DEPTH_X/2+.65;return{x:stoolX,y:0,z:OUTDOOR_BAR_CENTER_Z+(index-1)*OUTDOOR_BAR_STOOL_PITCH};}
   seatId=normalizeSeatId(seatId);
   if (!seatId) return null;
   const row=seatId.charCodeAt(0)-65,isRowJ=row===9,unit=isRowJ?Number(seatId.slice(1,-1))-1:-1,col=isRowJ?unit:Number(seatId.slice(1))-1;
   const indoorMiddle=Array.from({length:6},(_,i)=>Number((-1.2-3+i*1.2).toFixed(2)));
   const indoorLeftLast=Number((indoorMiddle[0]-(INDOOR_SEAT_WIDTH+INDOOR_SECTION_AISLE_WIDTH)).toFixed(2)),indoorRightFirst=Number((indoorMiddle[5]+INDOOR_SEAT_WIDTH+INDOOR_SECTION_AISLE_WIDTH).toFixed(2));
   const outdoorLeftFirst=-OUTDOOR_OUTER_SEAT_X,outdoorLeftLast=outdoorLeftFirst+OUTDOOR_ROW_SEAT_PITCH,outdoorMiddleFirst=outdoorLeftLast+2*OUTDOOR_SEAT_EDGE_X+OUTDOOR_SECTION_AISLE_WIDTH,outdoorMiddle=Array.from({length:6},(_,i)=>outdoorMiddleFirst+i*OUTDOOR_ROW_SEAT_PITCH),outdoorRightFirst=outdoorMiddle[5]+2*OUTDOOR_SEAT_EDGE_X+OUTDOOR_SECTION_AISLE_WIDTH;
-  const xByRow=roomId==='outdoor'
+  const xByRow=cinemaTemplate(roomId)==='outdoor'
     ?[[outdoorLeftFirst,outdoorLeftLast],outdoorMiddle,Array.from({length:4},(_,i)=>outdoorRightFirst+i*OUTDOOR_ROW_SEAT_PITCH)]
     :[[indoorLeftLast-1.2,indoorLeftLast],indoorMiddle,[indoorRightFirst,indoorRightFirst+1.2,indoorRightFirst+2.4,indoorRightFirst+3.6]];
   let x;
   if(row<9){const xs=[...xByRow[0],...xByRow[1],...xByRow[2]];x=xs[col];}
   else {
-    const centers=roomId==='outdoor'
+    const centers=cinemaTemplate(roomId)==='outdoor'
       ?Array.from({length:6},(_,i)=>(OUTDOOR_FLOOR_HALF_WIDTH-OUTDOOR_SIDE_AISLE_WIDTH-OUTDOOR_ROW_J_UNIT_WIDTH/2)*(i/2.5-1))
       :Array.from({length:6},(_,i)=>Number(((INDOOR_OUTER_SEAT_X+INDOOR_SEAT_WIDTH/2-INDOOR_ROW_J_UNIT_WIDTH/2)*(i/2.5-1)).toFixed(2)));
     x=centers[col]+(seatId.endsWith('R') ? .49 : -.49);
   }
   // Seat fronts face -Z. The row origin is behind the leading edge of the chair.
-  const screenZ=roomId==='outdoor'?OUTDOOR_SCREEN_Z:CINEMA_SCREEN_Z;
-  const rowGap=roomId==='outdoor'?FIRST_ROW_SCREEN_GAP:INDOOR_FIRST_ROW_SCREEN_GAP;
+  const screenZ=cinemaTemplate(roomId)==='outdoor'?OUTDOOR_SCREEN_Z:CINEMA_SCREEN_Z;
+  const rowGap=cinemaTemplate(roomId)==='outdoor'?FIRST_ROW_SCREEN_GAP:INDOOR_FIRST_ROW_SCREEN_GAP;
   const firstRowZ=screenZ+rowGap+.43;
   const z=firstRowZ+row*2.35;
   return {x,y:row*.32,z};
@@ -244,8 +245,8 @@ export function seatSittingPosition(seatId,roomId='rap1'){
     const facing = Math.sign(seat.x);
     return {...seat,x:seat.x-facing*.075,rotation:facing*Math.PI/-2};
   }
-  if(seat&&roomId==='outdoor'&&OUTDOOR_BAR_STOOL_IDS.includes(seatId))return{x:seat.x+.075,y:seat.y,z:seat.z,rotation:-Math.PI/2};
-  return seat?{x:seat.x,y:seat.y,z:seat.z+(roomId==='outdoor'? 0 : -.075),rotation:Math.PI}:null;
+  if(seat&&cinemaTemplate(roomId)==='outdoor'&&OUTDOOR_BAR_STOOL_IDS.includes(seatId))return{x:seat.x+.075,y:seat.y,z:seat.z,rotation:-Math.PI/2};
+  return seat?{x:seat.x,y:seat.y,z:seat.z+(cinemaTemplate(roomId)==='outdoor'? 0 : -.075),rotation:Math.PI}:null;
 }
 export function seatApproachPosition(seatId,roomId='rap1'){
   const seat=seatPosition(seatId,roomId);
@@ -254,7 +255,7 @@ export function seatApproachPosition(seatId,roomId='rap1'){
     const facing = Math.sign(seat.x);
     return {...seat,x:seat.x-facing*1.225,rotation:facing*Math.PI/-2};
   }
-  if(roomId==='outdoor'&&OUTDOOR_BAR_STOOL_IDS.includes(seatId))return {x:seat.x+.95,y:seat.y,z:seat.z};
+  if(cinemaTemplate(roomId)==='outdoor'&&OUTDOOR_BAR_STOOL_IDS.includes(seatId))return {x:seat.x+.95,y:seat.y,z:seat.z};
   const z=seat.z-1.25;
   return{x:seat.x,y:cinemaFloorHeight(z,roomId),z};
 }
@@ -265,8 +266,8 @@ export function seatStandingPosition(seatId,roomId='rap1'){
     const facing = Math.sign(seat.x);
     return {...seat,x:seat.x-facing*1.06,rotation:facing*Math.PI/-2};
   }
-  if(roomId==='outdoor'&&OUTDOOR_BAR_STOOL_IDS.includes(seatId))return {...seatApproachPosition(seatId,roomId),rotation:-Math.PI/2};
-  const front = roomId === 'outdoor' ? OUTDOOR_SEAT_FRONT_OFFSET : INDOOR_SEAT_FRONT_OFFSET;
+  if(cinemaTemplate(roomId)==='outdoor'&&OUTDOOR_BAR_STOOL_IDS.includes(seatId))return {...seatApproachPosition(seatId,roomId),rotation:-Math.PI/2};
+  const front = cinemaTemplate(roomId) === 'outdoor' ? OUTDOOR_SEAT_FRONT_OFFSET : INDOOR_SEAT_FRONT_OFFSET;
   const z = seat.z - front - .37;
   return{x:seat.x,y:cinemaFloorHeight(z,roomId),z,rotation:Math.PI};
 }
@@ -359,7 +360,7 @@ export function t1StageRouteBlocked(x,z,targetX,targetZ){
 }
 
 export function indoorWorldFloor(x,z,roomId,footContact=false){
-  if(roomId==='t1'&&!footContact&&Math.abs(x)>INDOOR_WALL_INNER_X&&Math.abs(z-CINEMA_STAGE_FRONT_Z)<.34){
+  if(cinemaTemplate(roomId)==='t1'&&!footContact&&Math.abs(x)>INDOOR_WALL_INNER_X&&Math.abs(z-CINEMA_STAGE_FRONT_Z)<.34){
     const t=(CINEMA_STAGE_FRONT_Z+.34-z)/.68;
     return CINEMA_STAGE_TOP*t*t*(3-2*t);
   }
@@ -372,7 +373,7 @@ export function cinemaTreadStart(row, firstZ, outdoor) {
   return firstZ + row * 2.35 - front;
 }
 export function cinemaFloorHeight(z,roomId='rap1',footContact=false){
-  const outdoor=roomId==='outdoor',screenZ=outdoor?OUTDOOR_SCREEN_Z:CINEMA_SCREEN_Z;
+  const outdoor=cinemaTemplate(roomId)==='outdoor',screenZ=outdoor?OUTDOOR_SCREEN_Z:CINEMA_SCREEN_Z;
   const firstRowZ=screenZ+(outdoor?FIRST_ROW_SCREEN_GAP:INDOOR_FIRST_ROW_SCREEN_GAP)+.43;
   const value=Number(z);
   if (outdoor && value >= OUTDOOR_STAGE_BACK_Z && value <= OUTDOOR_STAGE_FRONT_Z) return OUTDOOR_STAGE_TOP;
@@ -393,13 +394,13 @@ export function roomSpawnPosition(roomId='plaza'){
   }
   if(roomId==='plaza')return{x:0,y:0,z:PLAZA_TOWER_SPAWN_DISTANCE,rotation:Math.PI};
   // Spawn near the middle of the open apron so new arrivals have room to move.
-  const z = (roomId === 'outdoor' ? OUTDOOR_STAGE_FRONT_Z : CINEMA_STAGE_FRONT_Z) + CINEMA_APRON_DEPTH / 2;
+  const z = (cinemaTemplate(roomId) === 'outdoor' ? OUTDOOR_STAGE_FRONT_Z : CINEMA_STAGE_FRONT_Z) + CINEMA_APRON_DEPTH / 2;
   return{x:0,y:cinemaFloorHeight(z,roomId),z,rotation:Math.PI};
 }
 export function seatInteractionDistance(player,seatId,roomId='rap1'){
   const target=seatPosition(seatId,roomId);
   if(!target||!Number.isFinite(player?.x)||!Number.isFinite(player?.z))return Infinity;
-  if(roomId==='outdoor'&&OUTDOOR_BAR_STOOL_IDS.includes(seatId)){
+  if(cinemaTemplate(roomId)==='outdoor'&&OUTDOOR_BAR_STOOL_IDS.includes(seatId)){
     const approach=seatApproachPosition(seatId,roomId);
     const distance=Math.hypot(player.x-approach.x,player.z-approach.z);
     return player.x>=target.x+OUTDOOR_BAR_STOOL_RADIUS&&distance<=1.55?distance:Infinity;

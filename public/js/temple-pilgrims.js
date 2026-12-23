@@ -1,13 +1,13 @@
 import * as T from 'three';
-import {templeGround} from './temple-layout.js?v=20261218-07';
+import {templeGround} from './temple-layout.js?v=20261221-01';
 import {TEMPLE_NPC_COUNT,TEMPLE_NPC_INTERVAL,TEMPLE_PILGRIM_ROUTES,createTempleNpcIndex,sampleTempleNpc,templeNpcId} from './temple-npc-motion.js?v=20261218-07';
 import {buildTempleBroom} from './temple-broom.js';
 
 export {TEMPLE_PILGRIM_ROUTES} from './temple-npc-motion.js?v=20261218-07';
 
 const clothing={
-  monk:{shirt:'#735039',trousers:'#604130',robe:true,label:'Tăng sĩ'},
-  novice:{shirt:'#896952',trousers:'#6f5748',robe:true,label:'Sa-di'},
+  monk:{shirt:'#735039',trousers:'#604130',robe:true,robeTextureStyle:'plain',label:'Tăng sĩ'},
+  novice:{shirt:'#896952',trousers:'#6f5748',robe:true,robeTextureStyle:'plain',label:'Sa-di'},
   nun:{shirt:'#7e8a98',trousers:'#687482',robe:true,female:true,label:'Ni cô'},
   lay:{shirt:'#a1aab1',trousers:'#687481',robe:true,female:true,label:'Phật tử'},
   visitor:{shirt:'#a3a79a',trousers:'#515861',label:'Khách viếng chùa'}
@@ -92,7 +92,7 @@ export function buildTemplePilgrims(root,world,{noise,roundedBoxGeometry}){
     world.remote.delete(id);root.add(avatar);avatar.name=role.label;
     const female=role.female??(role===clothing.visitor&&i%2===0);
     world.setAvatarAppearance(avatar,{gender:female?'female':'male',hairstyle:shaved?'none':undefined,
-      femaleHairStyle:i%3?'neck':'long',femaleLowerOutfit:'shorts',templeRobe:role.robe,
+      femaleHairStyle:i%3?'neck':'long',femaleLowerOutfit:'shorts',templeRobe:role.robe,templeRobeTextureStyle:role.robeTextureStyle,
       shirtColor:color,pantsColor:colors.legs,hairColor:colors.hair,skin:colors.skin,shoeColor:colors.shoes,marking:''});
     const u=avatar.userData;
     if(shaved)for(const hair of [u.hair,u.maleHair,u.longHair,u.neckBackHair,...u.neckSideHair,u.bangs])hair.visible=false;
