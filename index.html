@@ -1,19 +1,34 @@
 <!doctype html>
 <html lang="vi">
   <head>
-    <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#071321"><title>HOMEGROUND PARTY ONLINE — The Night Plaza</title><link rel="stylesheet" href="/style.css?v=20261207-07"><script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#071321">
+    <title>T-VERSE PARTY ONLINE</title>
+    <link rel="icon" type="image/png" href="/logo.png">
+    <link rel="stylesheet" href="/style.css?v=20261224-temple-actions">
+    <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor-addons/"}}</script>
   </head>
   <body>
     <div id="app">
       <header class="topbar">
         <a class="brand" href="#"><span class="brand-mark">&#x25B6;</span><span><b>HOMEGROUND PARTY</b><small>THE NIGHT PLAZA</small></span></a>
         <nav>
-          <button id="adminBtn" class="nav-btn hidden" type="button">Administrator</button>
+          <button id="adminBtn" class="nav-btn hidden" type="button" title="Administrator" aria-label="Administrator">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/>
+              <path d="m9 12 2 2 4-4"/>
+            </svg>
+            <span>Administrator</span>
+          </button>
+          <button id="plazaMissions" class="nav-btn mission-trigger" type="button" aria-controls="missionModal"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-missions"/></svg><span>Nhiệm vụ</span></button>
+          <button id="templeMailboxBtn" class="nav-btn hidden" type="button" aria-label="Hòm thư"><svg class="toolbar-symbol" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 7 9-7"/></svg><span id="templeMailBadge" hidden></span></button>
           <button id="homeBtn" class="nav-btn"
             style="display: inline-flex; align-items: center; justify-content: center; gap: 5px; line-height: 1;">
             <svg class="toolbar-symbol" style="width: 13px; height: 13px; stroke-width: 1.7" aria-hidden="true"><use href="#icon-waiting-room"/></svg>
             <span style="display: inline-flex; align-items: center; line-height: 1; margin: 0; padding: 0;">Phòng chờ</span>
           </button>
+          <button id="templeBtn" class="nav-btn hidden" type="button"><svg class="toolbar-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 9c4 0 7-2 10-6 3 4 6 6 10 6M5 10h14M6 11v8m6-8v8m6-8v8M3 20h18"/></svg><span>Thăm chùa</span></button>
           <button id="roomsBtn" class="nav-btn"
             style="
               display: inline-flex;
@@ -120,32 +135,35 @@
             Quầy vé ở cuối quảng trường.
           </h2>
           <p>
-            Đi theo dải đèn đến quầy vé, nhấn E hoặc bấm vào quầy để xem danh sách rạp.
+            Đi theo dải đèn vàng đến quầy vé, nhấn E hoặc bấm vào quầy để xem danh sách rạp.
           </p>
           <button id="ticketBtn">
             Xem các rạp →
           </button>
         </div>
         <button id="sitPrompt" class="seat-interaction-prompt hidden" type="button" aria-keyshortcuts="E">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use id="contextPromptIcon" href="#icon-context-seat"/></svg>
+          
           <span class="context-prompt-label"><span id="contextPromptLabel">Ngồi trên ghế</span></span> <kbd>E</kbd>
         </button>
         <button id="returnEventChair" class="seat-interaction-prompt hidden" type="button">Trả xe</button>
         <div class="context-extra-controls">
         <button id="prostrationPrompt" class="seat-interaction-prompt hidden" type="button" aria-keyshortcuts="R">Quỳ lạy Phật <kbd>R</kbd></button>
+        <div class="temple-ritual-prompts">
+          <button id="templeCloudPatriarchPrompt" class="seat-interaction-prompt hidden" type="button" aria-keyshortcuts="B">Bái Tổ Sư <kbd>B</kbd></button>
+          <button id="templePrayerPrompt" class="seat-interaction-prompt hidden" type="button" aria-keyshortcuts="T"><span id="templePrayerLabel"></span> <kbd>T</kbd></button>
+        </div>
         <div id="postureControls" class="posture-controls hidden" aria-label="Dừng động tác">
-          <button id="postureExit" class="seat-interaction-prompt" type="button" aria-keyshortcuts="Q"><svg aria-hidden="true"><use href="#action-stand"/></svg><span>Đứng dậy</span><kbd>Q</kbd></button>
+          <button id="postureExit" class="seat-interaction-prompt" type="button" aria-keyshortcuts="Q"><span>Đứng dậy</span><kbd>Q</kbd></button>
         </div>
         <div id="oxygenControls" class="oxygen-controls hidden" aria-label="Điều khiển bình oxy">
           <button id="oxygenBreathing" class="seat-interaction-prompt" type="button">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use id="oxygenBreathingIcon" href="#icon-oxygen-cylinder"/></svg><span>Hít oxy</span>
+            <span>Hít oxy</span>
           </button>
           <button id="oxygenReturn" class="seat-interaction-prompt" type="button">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 10 5 14l4 4M5 14h10a4 4 0 0 0 0-8h-2"/></svg>Trả bình oxy
+            Trả bình oxy
           </button>
         </div>
         </div>
-        <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="icon-oxygen-cylinder" viewBox="0 0 24 24"><rect x="8" y="7" width="8" height="14" rx="3"/><path d="M10 7V4h4v3m-6-3h8m-8 8h8"/></symbol><symbol id="icon-oxygen-pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14"/></symbol></svg>
         <div id="scene" aria-label="Không gian 3D Homeground Party">
         </div>
         <div id="touchControls" class="touch-controls" aria-label="Điều khiển cảm ứng" hidden></div>
@@ -197,8 +215,10 @@
     </div>
     <div class="modal hidden" id="roomsModal" role="dialog" aria-modal="true" aria-labelledby="roomsTitle">
       <div class="modal-card wide toolbar-panel">
-        <button class="close" data-close>
-          &#xD7;
+        <button class="close" data-close style="display: flex; align-items: center; justify-content: center; padding: 0;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M6 6L18 18M18 6L6 18"/>
+          </svg>
         </button>
         <div class="eyebrow">
           HOMEGROUND PARTY / QUẢNG TRƯỜNG ĐÊM
@@ -235,7 +255,11 @@
     </div>
     <div class="modal hidden" id="rulesModal" role="dialog" aria-modal="true" aria-labelledby="rulesTitle" data-policy-version="2026-11-27.2">
       <div class="modal-card rules-card">
-        <button class="close" type="button" data-close aria-label="Đóng nội quy">×</button>
+        <button class="close" type="button" data-close aria-label="Đóng nội quy">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);">
+            <path d="M6 6L18 18M18 6L6 18"/>
+          </svg>
+        </button>
         <div class="eyebrow">HOMEGROUND PARTY</div>
         <h2 id="rulesTitle">Nội quy phòng chiếu</h2>
         <section>
@@ -309,14 +333,17 @@
         </div>
       </div>
     </div>
-    <div class="modal hidden" id="profileModal">
+    <div class="modal hidden" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
       <div class="modal-card wide avatar-card">
-        <button class="close" data-close>
+        <button id="closeProfile" class="close" data-close>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);">
+            <path d="M6 6L18 18M18 6L6 18"/>
+          </svg>
         </button>
         <div class="eyebrow">
           HỒ SƠ NHÂN VẬT
         </div>
-        <h2>
+        <h2 id="profileTitle">
           Diện mạo nhân vật của bạn
         </h2>
         <div class="editor-layout">
@@ -393,9 +420,6 @@
               <label id="muShortsColorOption" data-mu-option class="hidden">
                 Màu quần<input id="muShortsColor" type="color" value="#d20b2f">
               </label>
-              <label id="basicShoeStyleOption">
-                Kiểu giày dép<select id="footwearStyle"><option value="shoes">Giày thường</option><option value="sandals">Xăng đan</option><option value="slippers">Dép</option></select>
-              </label>
               <label id="basicShoeColorOption">
                 Màu giày dép<input id="shoeColor" type="color" value="#f5f0e7">
               </label>
@@ -419,6 +443,7 @@
               <button id="cancelProfile" type="button">
                 Hủy
               </button>
+              <button id="profileRegistrationLogout" type="button" hidden>Đăng xuất</button>
             </div>
           </div>
         </div>
@@ -426,7 +451,10 @@
     </div>
     <div class="modal hidden" id="shopModal">
       <div class="modal-card wide toolbar-panel">
-        <button class="close" id="shopCloseButton" aria-label="Đóng">
+        <button class="close" id="shopCloseButton" aria-label="Đóng" style="display: flex; align-items: center; justify-content: center; padding: 0;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M6 6L18 18M18 6L6 18"/>
+          </svg>
         </button>
         <div class="eyebrow">
           CLOTHING BOUTIQUE
@@ -436,7 +464,7 @@
         </h2>
         <p id="shopBalance">
           <svg aria-hidden="true"><use href="#icon-shop-coin"/></svg>
-          <span aria-live="polite" aria-atomic="true">Số dư <b id="coinBalance">0</b> Xu</span>
+          <span id="coinBalance" aria-live="polite" aria-atomic="true"></span>
         </p>
         <div class="shop-tabs">
           <button data-shop-category="all" class="active">
@@ -464,14 +492,18 @@
     </div>
     <div class="modal hidden" id="supportModal">
       <section class="modal-card support-card" role="dialog" aria-modal="true" aria-labelledby="supportTitle">
-        <button class="close" id="closeSupport" type="button" data-close aria-label="Đóng">&#xD7;</button>
+        <button class="close" id="closeSupport" type="button" data-close aria-label="Đóng" style="display: flex; align-items: center; justify-content: center; padding: 0;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M6 6L18 18M18 6L6 18"/>
+          </svg>
+        </button>
         <h2 id="supportTitle">Cảm ơn bạn đã đồng hành</h2>
         <div class="support-accounts">
           <figure>
             <img src="/assets/support/vietcombank-qr.png" alt="Mã QR Vietcombank">
             <figcaption>
               <h3>Vietcombank</h3>
-              <p>Số tài khoản <strong>0011.00.1932418</strong></p>
+              <p>Số tài khoản <strong>V999</strong></p>
               <p>Tại Sở giao dịch Ngân hàng Thương mại cổ phần Ngoại thương Việt Nam.</p>
             </figcaption>
           </figure>
@@ -479,31 +511,37 @@
             <img src="/assets/support/vietinbank-qr.png" alt="Mã QR VietinBank">
             <figcaption>
               <h3>VietinBank</h3>
-              <p>Số tài khoản <strong>CT1111 (111602391111)</strong></p>
-              <p>Tại Ngân hàng TMCP Công thương Việt Nam – Chi nhánh TP Hà Nội.</p>
+              <p>Số tài khoản <strong>V555</strong></p>
+              <p>Tại Ngân hàng Thương mại cổ phần Công thương Việt Nam.</p>
             </figcaption>
           </figure>
           <figure>
             <img src="/assets/support/bidv-qr.png" alt="Mã QR BIDV">
             <figcaption>
               <h3>BIDV</h3>
-              <p>Số tài khoản <strong>1200979797</strong></p>
-              <p>Tại Chi nhánh Sở giao dịch 1 - Ngân hàng Thương mại cổ phần Đầu tư và Phát triển Việt Nam.</p>
+              <p>Số tài khoản <strong>509999</strong></p>
+              <p>Tại Ngân hàng Thương mại cổ phần Đầu tư và Phát triển Việt Nam.</p>
             </figcaption>
           </figure>
         </div>
         <div class="support-message">
           <p>Homeground Party là không gian chung được thiết kế với mục đích phi lợi nhuận và hoàn toàn miễn phí.</p>
-          <p>Dù hiện tại đang chạy trên trên máy chủ thử nghiệm hay tương lai phát triển chạy trên máy chủ độc lập thì các khoản chi phí để vận hành máy chủ và phát triển nâng cấp các dự án mới cho Homeground Party đều được team Geniuses Gone Mad đảm nhận và nhà nhà tài trợ chính của team tài trợ mọi chi phí phát sinh</p>
+          <p>Hiện tại đang chạy trên trên máy chủ thử nghiệm và đang trong quá trình tìm Domain, VPS/Cloud Sever,... để chạy trên máy chủ độc lập, tuy nhiên các khoản chi phí để vận hành máy chủ và phát triển nâng cấp các dự án mới cho Homeground Party đều được các thành viên của Team Geniuses Gone Mad đảm nhận và nhà nhà tài trợ chính của team tài trợ mọi chi phí phát sinh</p>
           <p>Nhưng nếu bạn vẫn muốn ủng hộ team thì xin hãy chuyển tới 1 trong các tài khoản phía trên.</p>
+          <p>Việc ủng hộ không đổi được kinh nghiệm, cấp hay vật phẩm. Ủng hộ hay không không ảnh hưởng đến trải nghiệm.</p>
+          <p>Mọi góp ý và những vấn đề phát sinh ảnh hưởng trong quá trình trải nghiệm sẽ được team tiếp thu và xử lý.</p>
           <p>Cảm ơn bạn rất nhiều.</p>
         </div>
       </section>
     </div>
     <div class="modal hidden" id="contactCinemaModal">
       <div class="modal-card cinema-contact-card">
-        <button class="close" data-close aria-label="Đóng">&#xD7;</button>
-        <div class="eyebrow">HOMEGROUND PARTY / CINEMA 3D</div>
+        <button class="close" data-close aria-label="Đóng" style="display: flex; align-items: center; justify-content: center; padding: 0;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M6 6L18 18M18 6L6 18"/>
+          </svg>
+        </button>
+        <div class="eyebrow">HOMEGROUND PARTY / CINEMA</div>
         <h2>Liên hệ quản trị viên</h2>
         <p>Gửi góp ý hoặc liên hệ trực tiếp qua email.</p>
         <a class="contact-email-link" href="mailto:phamhuyhoang20032905@gmail.com?subject=G%C3%B3p%20%C3%BD%20Homeground%20Party">phamhuyhoang20032905@gmail.com</a>
@@ -519,7 +557,11 @@
     </div>
     <div class="modal hidden" id="shareCinemaModal">
       <div class="modal-card cinema-share-card">
-        <button class="close" data-close aria-label="Đóng">&#xD7;</button>
+        <button class="close" data-close aria-label="Đóng" style="display: flex; align-items: center; justify-content: center; padding: 0;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+    <path d="M6 6L18 18M18 6L6 18"/>
+  </svg>
+</button>
         <div class="eyebrow">LINK MỜI</div>
         <h2>Mời bạn bè vào phòng</h2>
         <div class="invite-link-box">
@@ -594,6 +636,76 @@
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
       </button>
     </div>
+    <span id="missionXpEffect" class="mission-xp-effect" hidden></span>
+    <aside id="templeHud" hidden aria-label="Thông tin nhân vật">
+      <span id="templePortrait" aria-hidden="true">A</span>
+      <div><strong id="templeCharacterName">Chùa An Lạc</strong><small id="templeProgression">Cấp 0 - 0 XP</small></div>
+      <button id="templeVisitors" type="button" aria-label="Tài khoản và cấp độ">0</button>
+    </aside>
+    <nav id="templeToolbar" hidden aria-label="Chức năng Chùa An Lạc">
+      <button id="templeHideToolbar" type="button"><svg aria-hidden="true"><use href="#icon-temple-settings"/></svg><span>Tùy chọn</span></button>
+      <button id="templeCameraFirst" type="button" data-camera="first"><span>Góc nhìn thứ nhất</span></button>
+      <button id="templeCameraThird" type="button" data-camera="third"><span>Góc nhìn thứ ba</span></button>
+      <button id="templeActionBtn" type="button"><span>Hành động</span></button>
+      <button id="templeChatBtn" type="button"><span>Trò chuyện</span></button>
+      <button id="templeBoardBtn" type="button"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 13H33Q39 13 41 22L44 32Q45 39 39 38L30 30H18L9 38Q3 39 4 32L7 22Q9 13 15 13Z"/><path d="M14 19V29M9 24H19"/><circle cx="31" cy="21" r="1.8" fill="currentColor"/><circle cx="37" cy="26" r="1.8" fill="currentColor"/></svg><span>Trò chơi</span></button>
+      <button id="templeGuideBtn" type="button"><span>Hướng dẫn</span></button>
+      <button id="templeMissionsBtn" type="button"><svg aria-hidden="true"><use href="#icon-missions"/></svg><span>Nhiệm vụ</span></button>
+      <button id="templeShopBtn" type="button"><svg aria-hidden="true"><use href="#icon-shop-bag"/></svg><span>Cửa hàng</span></button>
+      <button id="templeWardrobeBtn" type="button"><svg aria-hidden="true"><use href="#icon-temple-wardrobe"/></svg><span>Tủ đồ</span></button>
+      <button id="templeReportBtn" type="button"><span>Báo lỗi</span></button>
+      <button id="templeSettingsBtn" type="button"><svg aria-hidden="true"><use href="#icon-temple-gear"/></svg><span>Cài đặt</span></button>
+    </nav>
+    <dialog id="templeEntry" aria-labelledby="templeEntryTitle">
+      <form id="templeEntryForm" class="temple-entry-form">
+        <h2 id="templeEntryTitle">Chùa An Lạc</h2>
+        <button id="templeEntrySubmit" class="temple-button primary" type="submit">Vào chùa</button>
+        <label id="templeEntryNameField">Đặt tên nhân vật
+          <input id="templeEntryName" type="text" maxlength="20" autocomplete="off" placeholder="Ví dụ: Thích Minh Tâm">
+        </label>
+        <p id="templeEntryError" role="alert"></p>
+        <button id="templeEntryLeave" class="temple-entry-leave" type="button">Về quảng trường</button>
+      </form>
+    </dialog>
+    <div id="templeFishing" class="temple-fishing" hidden>
+      <button id="templeFishStart" type="button" hidden><span aria-hidden="true">🐟</span> Câu cá</button>
+      <button id="templeLanternStart" type="button" hidden>Thả đèn hoa đăng</button>
+<button id="templeSummonCloud" type="button" hidden>Triệu hồi mây</button>
+<button id="templeRibbonStart" type="button" hidden>Treo dải lụa</button>
+      <section id="templeFishRound" aria-label="Câu cá" hidden>
+        <p id="templeFishStatus" role="status"></p>
+        <div id="templeFishFight" hidden>
+          <div class="temple-fish-track" aria-hidden="true"><i></i><b></b></div>
+          <progress id="templeFishProgress" max="1" aria-label="Tiến độ kéo cá"></progress>
+          <progress id="templeFishTension" max="1" aria-label="Độ căng dây"></progress>
+          <small id="templeFishHint"></small>
+        </div>
+        <div class="temple-fish-actions">
+          <button id="templeFishHook" type="button" hidden>Giật cần</button>
+          <button id="templeFishHold" type="button" hidden>Giữ để kéo</button>
+          <button id="templeFishAgain" type="button" hidden>Câu tiếp</button>
+          <button id="templeFishStop" type="button">Thu cần</button>
+        </div>
+      </section>
+    </div>
+    <aside id="templeTask" class="temple-task" hidden aria-label="Hoạt động trong chùa">
+      <div><strong id="templeTaskName"></strong><span id="templeTaskStatus" aria-live="polite"></span></div>
+      <div id="templeTaskMeter" class="temple-task-meter" role="progressbar" aria-label="Tiến độ" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <span class="temple-task-zone"></span><span id="templeTaskNeedle"></span>
+      </div>
+      <small id="templeTaskHint"></small>
+    </aside>
+    <div id="templeRhythm" hidden>
+      <div><strong>Gõ mõ</strong> <span id="templeRhythmTime"></span></div>
+      <progress id="templeRhythmProgress" max="1000" value="0" aria-label="Nhịp gõ mõ"></progress>
+      <span id="templeRhythmFeedback" role="status"></span><button class="nav-btn" id="templeRhythmTap" type="button">Gõ · E</button>
+    </div>
+    <div id="templeModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="templeTitle">
+      <section class="temple-panel">
+        <div class="temple-panel-top"><h2 id="templeTitle"></h2><button class="nav-btn" type="button" aria-label="Đóng" data-temple-close><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);"><path d="M6 6L18 18M18 6L6 18"/></svg></button></div>
+        <div id="templeBody" class="temple-flow"></div>
+      </section>
+    </div>
     <div id="gatheringCameraDock" class="gathering-bottom-dock hidden">
       <button id="gatheringActionBtn" class="hidden" type="button" title="Hành động" aria-label="Hành động" aria-controls="actionMenu">
         <svg class="toolbar-symbol" aria-hidden="true"><use href="#action-dance"/></svg>
@@ -636,6 +748,7 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/></svg>
               <span>Liên hệ</span>
             </button>
+            <button id="cinemaMissions" class="cinema-quick-btn mission-trigger" type="button" aria-controls="missionModal"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-missions"/></svg><span>Nhiệm vụ</span></button>
             <button id="shareCinemaBtn" class="cinema-quick-btn icon-only" type="button" title="Mời bạn vào phòng" aria-label="Mời bạn vào phòng">
               <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"/></svg>
             </button>
@@ -763,10 +876,13 @@
           <button id="cameraHelpClose" class="close panel-close-icon" type="button" aria-label="Đóng hướng dẫn">
             <svg aria-hidden="true"><use href="#icon-panel-close"/></svg>
           </button>
-          <div class="eyebrow">HOMEGROUND PARTY / CINEMA 3D</div>
+          <div class="eyebrow" style="white-space: nowrap; text-align: left; width: 100%; margin: 0 0 10px;">
+            <span class="temple-guide-exclude" style="margin-left: 0;">HOMEGROUND PARTY / CINEMA</span>
+            <span class="temple-guide-only" style="margin-left: 0;">CHÙA AN LẠC</span>
+          </div>
           <h2 id="cameraHelpTitle">Hướng dẫn điều khiển</h2>
-          <section aria-labelledby="guideLaptop">
-            <h3 id="guideLaptop">Laptop</h3>
+          <section class="temple-guide-exclude" aria-labelledby="guideLaptop">
+            <h3 id="guideLaptop">Máy tính</h3>
             <ul class="control-guide-list">
               <li><span><kbd>A</kbd><kbd>W</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Di chuyển trong chế độ đi lại/trườn</span></li>
               <li><span><svg aria-hidden="true"><use href="#icon-guide-mouse"/></svg></span><span>Kéo chuột: Xoay góc nhìn</span></li>
@@ -783,18 +899,46 @@
                 <li><span><kbd>Shift + Q</kbd></span><span>Ôm ngực</span></li>
                 <li><span><kbd>Ctrl + E</kbd></span><span>Ngồi bệt</span></li>
               </ul>
-              <p id="oxygenPostureHelp" class="hidden">Ở rạp T1, đến gần bình oxi và nhấn E. Dùng nút hiện trên màn hình để tạm dừng hoặc trả bình.</p>
+              <p id="oxygenPostureHelp" class="hidden">Ở rạp T1, đến gần bình oxi và nhấn E. Dùng nút hiện trên màn hình để tạm dừng sử dụng hoặc trả bình.</p>
             </details>
+          </section>
+          <section class="temple-guide-only" aria-labelledby="templeGuideDesktop">
+            <h3 id="templeGuideDesktop">Máy tính</h3>
+            <ul class="control-guide-list">
+              <li><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Di chuyển</span></li>
+              <li><span>Kéo chuột</span><span>Xoay góc nhìn</span></li>
+              <li><span>Cuộn chuột</span><span>Đổi khoảng cách camera</span></li>
+              <li><span><kbd>Space</kbd></span><span>Nhảy/Khi câu cá: giật cần lúc phao chìm. Giữ Space để kéo và thả Space để nhả dây/Khi gieo quẻ: Space dùng để lắc ống quẻ.</span></li>
+              <li><span><kbd>Shift</kbd></span><span>Chạy nhanh</span></li>
+              <li><span><kbd>E</kbd></span><span>Thực hiện tương tác gần nhất</span></li>
+              <li><span><kbd>Q</kbd></span><span>Dừng hành động hoặc đứng dậy</span></li>
+              <li><span><kbd>R</kbd></span><span>Lạy Phật</span></li>
+              <li><span><kbd>T</kbd></span><span>Thắp hương/Khấn</span></li>
+              <li><span><kbd>B</kbd></span><span>Bái Tổ Sư</span></li>
+              <li><span><kbd>Esc</kbd></span><span>Đóng bảng đang mở hoặc hiện lại thanh chức năng.</span></li>
+            </ul>
           </section>
           <section aria-labelledby="guidePhone">
             <h3 id="guidePhone">Điện thoại</h3>
             <ul class="control-guide-list">
-              <li><span><svg aria-hidden="true"><use href="#icon-guide-pinch"/></svg></span><span>Chạm hai ngón tay: Phóng to/thu nhỏ</span></li>
-              <li><span><svg aria-hidden="true"><use href="#icon-guide-joystick"/></svg></span><span>Xoay nửa bên trái màn hình: Đi lại, kéo quá vòng tròn là chạy</span></li>
-              <li><span><svg aria-hidden="true"><use href="#icon-guide-look"/></svg></span><span>Xoay nửa bên phải màn hình: Xoay nhìn xung quanh</span></li>
-              <li><span><svg aria-hidden="true"><use href="#icon-guide-ground"/></svg></span><span>Chạm mặt đất, mặt sàn, mặt sân quảng trường: Tự đi tới đó, xa thì chạy</span></li>
-              <li><span><svg aria-hidden="true"><use href="#icon-guide-context"/></svg></span><span>Chạm các nút hiển thị: Ngồi ghế, đứng dậy, mở cửa,…</span></li>
+              <li><span><svg aria-hidden="true"><use href="#icon-guide-joystick"/></svg></span><span>Joystick ảo: Di chuyển nhân vật theo hướng camera.<br>Kéo joystick ra ngoài vòng tròn: Chạy nhanh.<br>Thả joystick: Dừng di chuyển.</span></li>
+              <li><span><svg aria-hidden="true"><use href="#icon-guide-look"/></svg></span><span>Kéo nửa bên phải màn hình: Xoay góc nhìn.</span></li>
+              <li><span><kbd>+</kbd><kbd>−</kbd></span><span>Phím (+): Phóng to.<br>Phím (−): Thu nhỏ.</span></li>
+              <li><span><svg aria-hidden="true"><use href="#icon-guide-pinch"/></svg></span><span>Chụm hoặc tách hai ngón tay: Phóng to/thu nhỏ.</span></li>
+              <li><span><svg aria-hidden="true"><use href="#icon-guide-ground"/></svg></span><span>Chạm vào vị trí có thể di chuyển: Tự động đi tới vị trí đó.</span></li>
+              <li><span><svg aria-hidden="true"><use href="#icon-guide-context"/></svg></span><span><span class="temple-guide-exclude">Chạm các nút tương tác hiển thị để ngồi ghế, đứng dậy hoặc mở cửa.</span><span class="temple-guide-only">Đến gần bồ đoàn, tượng hoặc lầu để dùng các nút hiện theo vị trí. Nút Bái Tổ Sư chỉ hiện gần khu vực phù hợp.</span></span></li>
             </ul>
+          </section>
+          <section class="temple-guide-only" aria-labelledby="templeGuideActivities">
+            <h3 id="templeGuideActivities">Hoạt động trong chùa</h3>
+            <p>Đến gần bồ đoàn để thiền, lạy Phật hoặc khấn. Đến các lầu để thỉnh chuông, đánh trống hoặc gieo quẻ.</p>
+            <p>Thả đèn hoa đăng: Mua đèn hoa đăng trong cửa hàng, đến gần hồ cá, nhấn E, viết điều ước và thả đèn.</p>
+            <p>Trên điện thoại, chạm Thả đèn hoa đăng khi đến điểm thả bên hồ. Treo dải lụa cầu an tại cây treo dải lụa.</p>
+            <p>Dùng nến hoặc hoa trong Cửa hàng để đến bàn thờ chính. Tại bàn thờ phụ, nhấn E hoặc chạm Thắp nến hay Dâng hoa khi nút hiện ra.</p>
+            <p>Mỗi tài khoản trồng tối đa 3 cây mỗi ngày ở cả hai vườn. Cây cho quả sẽ tự gửi quả vào túi sau 24 giờ. Mở Cây tiên để đổi quả lấy Bạc.</p>
+            <p>Chọn nút Câu cá ở bờ hồ. Đợi phao chìm hẳn rồi giật cần. Giữ chuột, Space hoặc chạm giữ để đẩy con trỏ sang phải, thả để con trỏ trôi sang trái. Giữ con trỏ trong vùng cá để kéo cá lên. Chọn Câu tiếp hoặc Thu cần khi xong.</p>
+            <p>Khi đã bắt đầu một hoạt động, nút và phím ưu tiên thao tác của hoạt động đó. Hãy làm theo gợi ý hiện trên màn hình.</p>
+            <p>Ở gần cây treo dải lụa, R đọc lại lời cầu an của bạn. T mở nghi thức thắp hương gần lư hoặc cầu nguyện ở nơi thích hợp.</p>
           </section>
         </div>
       </section>
@@ -979,8 +1123,10 @@
           <div>
             <small id="chatRoomContext">RẠP 1 · TRONG PHÒNG</small><b id="chatTitle">Trò chuyện</b>
           </div>
-          <button id="closeChat">
-            &#xD7;
+          <button id="closeChat" style="display: flex; align-items: center; justify-content: center; padding: 0;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M6 6L18 18M18 6L6 18"/>
+            </svg>
           </button>
         </div>
         <div class="chat-mode-tabs">
@@ -1013,12 +1159,14 @@
       <div class="seat-map hidden" id="seatMap">
         <div class="seat-map-header">
           <div class="seat-map-intro">
-            <small>HOMEGROUND PARTY ONLINE / CINEMA 3D</small>
+            <small>HOMEGROUND PARTY ONLINE / CINEMA</small>
             <b>Một chỗ thật ưng ý</b>
             <p>Chọn ghế và tận hưởng buổi chiếu.</p>
           </div>
-          <button id="closeSeatMap" class="closeSeatMapBtn" aria-label="Đóng sơ đồ ghế">
-            &#xD7;
+          <button id="closeSeatMap" class="closeSeatMapBtn" aria-label="Đóng sơ đồ ghế" style="display: flex; align-items: center; justify-content: center; padding: 0;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M6 6L18 18M18 6L6 18"/>
+            </svg>
           </button>
         </div>
         <div class="seat-screen-label">
@@ -1104,7 +1252,7 @@
     <section class="queue-popover cinema-side-panel toolbar-panel hidden" id="ownerPanel" role="dialog" aria-labelledby="ownerTitle">
       <div class="queue-content">
         <button class="close panel-close-icon" type="button" data-close aria-label="Đóng"><svg aria-hidden="true"><use href="#icon-panel-close"/></svg></button>
-        <div class="eyebrow">HOMEGROUND PARTY / CINEMA 3D</div>
+        <div class="eyebrow">HOMEGROUND PARTY / CINEMA</div>
         <h2 id="ownerTitle">Người trong phòng</h2>
         <div class="cinema-host-card"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-host-crown"/></svg>
           <div><small>Chủ phòng</small><strong id="ownerName"></strong><span id="ownerStatus"></span></div>
@@ -1137,10 +1285,10 @@
             </button>
             <button type="button" id="stopVideo">Dừng nội dung</button>
             <button type="button" id="restartVideo">Phát từ đầu</button>
-            <button type="button" id="seekEarlier">Tua lùi 15 giây</button>
+            <button type="button" id="seekEarlier">Lùi lại 15 giây</button>
             <button type="button" id="seekLater">Tua tới 15 giây</button>
             <button type="button" id="liveBack">Lùi DVR 15 giây</button>
-            <button type="button" id="liveEdge">Về trực tiếp</button>
+            <button type="button" id="liveEdge">Trực tiếp</button>
           </div>
 
         <div id="ownerSeek" class="owner-seek" hidden>
@@ -1157,25 +1305,28 @@
     <section class="queue-popover cinema-side-panel toolbar-panel hidden" id="pollPanel" role="dialog" aria-labelledby="pollTitle">
       <div class="queue-content">
         <button class="close panel-close-icon" type="button" data-close aria-label="Đóng"><svg aria-hidden="true"><use href="#icon-panel-close"/></svg></button>
-        <div class="eyebrow">HOMEGROUND PARTY / CINEMA 3D</div>
+        <div class="eyebrow">HOMEGROUND PARTY / CINEMA</div>
         <h2 id="pollTitle">Bình chọn trong phòng</h2>
         <div id="pollBody"></div>
       </div>
       <footer id="pollOnline"></footer>
     </section>
-    <section id="homepagePanel" class="homepage-panel toolbar-panel hidden" role="dialog" aria-modal="true" aria-labelledby="homepageTitle">
+    <section id="homepagePanel" class="homepage-panel toolbar-panel hidden" aria-labelledby="homepageTitle">
       <header class="homepage-bar">
         <div class="homepage-brand"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-media-video"/></svg><strong>HOMEGROUND PARTY</strong></div>
         <nav aria-label="Điểm đến và chức năng">
+          <button type="button" id="homePrivateCinema"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-cinema-room"/></svg>Tạo phòng</button>
           <button type="button" data-home-room="plaza"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-plaza-entry"/></svg>Quảng trường</button>
           <button type="button" data-home-room="gathering"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-waiting-room"/></svg>Phòng chờ</button>
           <button type="button" data-home-panel="shop"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-shop-bag"/></svg>Cửa hàng</button>
           <button type="button" data-home-panel="contact"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-contact"/></svg>Liên hệ</button>
           <button type="button" class="support-button" data-home-panel="support" aria-haspopup="dialog" aria-controls="supportModal"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-support"/></svg>Ủng hộ</button>
           <button type="button" data-home-panel="report"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-report-warning"/></svg>Báo lỗi</button>
+          <button id="homepageMissions" type="button" aria-controls="missionModal"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-missions"/></svg>Nhiệm vụ</button>
         </nav>
         <span id="homepageUser"></span>
-        <button class="panel-close-icon" type="button" data-close aria-label="Đóng Trang chủ"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-panel-close"/></svg></button>
+        <button id="homepageSignOut" type="button" title="Đăng xuất" aria-label="Đăng xuất" hidden><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-sign-out"/></svg></button>
+        <button id="homepageSignIn" class="nav-btn google-button" type="button"><img src="/google-g.svg" width="17" height="17" alt=""><span>Đăng nhập Google</span></button>
       </header>
       <main class="homepage-main">
         <div class="homepage-heading"><h2 id="homepageTitle">Chọn phòng chiếu</h2><button id="homepageRefresh" type="button"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-refresh"/></svg>Làm mới</button></div>
@@ -1183,6 +1334,37 @@
       </main>
       <footer><span>HOMEGROUND PARTY ONLINE</span><button type="button" data-home-panel="policy"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-policy"/></svg>Bản quyền &amp; quy tắc cộng đồng</button><span id="homepageCount"></span></footer>
     </section>
+    <div class="modal hidden" id="missionModal">
+      <section class="modal-card toolbar-panel mission-card" role="dialog" aria-modal="true" aria-labelledby="missionTitle">
+        <header>
+          <button class="close panel-close-icon" type="button" data-close aria-label="Đóng nhiệm vụ"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-panel-close"/></svg></button>
+          <div class="eyebrow">Điểm kinh nghiệm &amp; phần thưởng</div>
+          <h2 id="missionTitle">Nhiệm vụ</h2>
+        </header>
+        <p id="missionStatus" role="status"></p>
+        <div id="missionSummary" hidden>
+          <div class="mission-level-card">
+            <div class="mission-level-badge"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-mission-trophy"/></svg><b id="missionLevelBadge"></b></div>
+            <div><small id="missionLevel"></small><strong id="missionXp"></strong>
+              <progress id="missionBar" aria-label="Kinh nghiệm đến cấp tiếp theo"></progress><small id="missionLevelProgress"></small></div>
+          </div>
+          <div id="missionBalance" class="mission-wallet" aria-label="Số dư"></div>
+          <nav class="mission-tabs" aria-label="Nhiệm vụ và mốc thưởng">
+            <button type="button" data-mission-tab="daily" aria-controls="missionDaily"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-mission-check"/></svg>Hằng ngày</button>
+            <button type="button" data-mission-tab="weekly" aria-controls="missionDaily"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-mission-clock"/></svg>Hằng tuần</button>
+            <button type="button" data-mission-tab="achievements" aria-controls="missionDaily"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-mission-trophy"/></svg>Thành tựu</button>
+          </nav>
+          <section id="missionDaily" aria-label="Tiến độ nhiệm vụ">
+            <header class="mission-progress-head"><span id="missionToday"></span>
+              <button id="refreshMissions" type="button" title="Làm mới nhiệm vụ" aria-label="Làm mới nhiệm vụ"><svg class="toolbar-symbol" aria-hidden="true"><use href="#icon-refresh"/></svg></button>
+            </header>
+            <ol id="missionRows" class="mission-rows"></ol>
+          </section>
+          <section class="private-mission-card"><strong>＋ Tạo phòng của bạn · 50 Đồng</strong><p>Phòng tồn tại 24 giờ. Bạn trở thành chủ phòng và có thể quản lý quyền truy cập.</p><button type="button" id="missionPrivateCinema">＋ Tạo phòng · 50 Đồng / 24 giờ</button></section>
+          <footer class="mission-reset">Nhiệm vụ làm mới sau <b id="missionReset"></b> · 00:00 giờ Việt Nam</footer>
+        </div>
+      </section>
+    </div>
     <section class="queue-popover toolbar-panel hidden" id="queueModal" role="dialog" aria-labelledby="queueTitle">
       <div class="queue-content">
         <button class="close panel-close-icon" type="button" data-close aria-label="Đóng"><svg aria-hidden="true"><use href="#icon-panel-close"/></svg></button>
@@ -1201,11 +1383,24 @@
     </section>
     <svg width="0" height="0" class="action-icon-defs" aria-hidden="true" focusable="false">
       <symbol id="icon-waiting-room" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7"/></symbol>
+      <symbol id="icon-missions" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M9 4V2h6v2M7.5 10l1.4 1.4L12 8.5m2 2h3m-9.5 5 1.4 1.4L12 14m2 2h3"/></symbol>
+      <symbol id="icon-mission-trophy" viewBox="0 0 24 24"><path d="M8 3h8v8a4 4 0 0 1-8 0Zm0 2H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 4v5m-4 1h8"/></symbol>
+      <symbol id="icon-mission-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+      <symbol id="icon-mission-action" viewBox="0 0 24 24"><use href="#action-wave"/></symbol>
+      <symbol id="icon-mission-gift" viewBox="0 0 24 24"><path d="M5 11v9h14v-9M3 7h18v4H3Zm9 0v13m0-13C5 7 6 1 9 3l3 4Zm0 0c7 0 6-6 3-4l-3 4Z"/></symbol>
+      <symbol id="icon-mission-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v2"/></symbol>
+      <symbol id="icon-mission-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></symbol>
+      <symbol id="icon-mission-login" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 9h16m-11 5 2 2 4-4"/></symbol>
+      <symbol id="icon-mission-meditation" viewBox="0 0 24 24"><circle cx="12" cy="6" r="2"/><path d="M6 16l2-3 1-2h6l1 2 2 3m-9-2-2 4m8-4 2 4M4 20c0-3 5-4 8-4s8 1 8 4H4Z"/></symbol>
+      <symbol id="icon-sign-out" viewBox="0 0 24 24"><path d="M11 20H5V4h6m-1 8h11m-4-4 4 4-4 4"/></symbol>
       <symbol id="icon-plaza-entry" viewBox="0 0 24 24"><path d="M13 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M2 20h20M13 20V2.5a.5.5 0 0 0-.6-.5l-8 1.5A2 2 0 0 0 3 5.5V20M13 12h.01"/></symbol>
       <symbol id="icon-cinema-room" viewBox="0 0 24 24"><path d="m12.296 3.464 3.02 3.956M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3zM3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM6.18 5.276l3.1 3.899"/></symbol>
       <symbol id="icon-contact" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
       <symbol id="icon-support" viewBox="0 0 24 24"><path d="M20.8 8.8c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.8 4.8 0 0 1 12 6.4a4.8 4.8 0 0 1 8.8 2.4Z"/></symbol>
       <symbol id="icon-shop-bag" viewBox="0 0 24 24"><path d="M5 8h14l1 12H4L5 8ZM9 9V6a3 3 0 0 1 6 0v3"/></symbol>
+      <symbol id="icon-temple-wardrobe" viewBox="0 0 24 24"><path d="M5 21V3h14v18H5Zm7-18v18M9 11v2m6-2v2M7 21v1m10-1v1"/></symbol>
+      <symbol id="icon-temple-settings" viewBox="0 0 24 24"><path d="M4 6h6m4 0h6M4 12h12m4 0h0M4 18h2m4 0h10"/><circle cx="12" cy="6" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></symbol>
+      <symbol id="icon-temple-gear" viewBox="0 0 24 24"><path d="M10 3h4l.55 2.58 1.8 1.04 2.5-.82 2 3.47-1.95 1.76v2.08l1.95 1.76-2 3.47-2.5-.82-1.8 1.04L14 21h-4l-.55-2.44-1.8-1.04-2.5.82-2-3.47 1.95-1.76v-2.08L3.15 9.27l2-3.47 2.5.82 1.8-1.04Z"/><circle cx="12" cy="12" r="3.2"/></symbol>
       <symbol id="icon-report-warning" viewBox="0 0 24 24"><path d="M12 3 2.8 19a1.4 1.4 0 0 0 1.2 2.1h16a1.4 1.4 0 0 0 1.2-2.1L12 3ZM12 9v4m0 3h.01"/></symbol>
       <symbol id="icon-policy" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8ZM14 2v6h6M8 13h8m-8 4h8"/></symbol>
       <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M20 4v5h-5M20 9A8 8 0 0 0 6 6M4 20v-5h5M4 15a8 8 0 0 0 14 3"/></symbol>
@@ -1362,6 +1557,6 @@
     </dialog>
     <div id="toast" role="status">
     </div>
-    <script src="/socket.io/socket.io.js"></script><script type="module" src="/js/app.js?v=20261207-07"></script>
+    <script src="/socket.io/socket.io.js"></script><script type="module" src="/js/app.js?v=20261224-temple-actions"></script>
   </body>
 </html>
